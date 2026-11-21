@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\BillingController;
 use App\Http\Controllers\Api\BrandingController;
 use App\Http\Controllers\Api\CategoryApiController;
 use App\Http\Controllers\Api\CentralTenantResolverController;
+use App\Http\Controllers\Api\CopilotController;
 use App\Http\Controllers\Api\CustomerController;
 use App\Http\Controllers\Api\DailyJournalController;
 use App\Http\Controllers\Api\DashboardApiController;
@@ -276,6 +277,10 @@ Route::prefix('v1')->middleware([ThrottleTenantMisses::class, ResolveApiTenancy:
         Route::get('/reports/inventory', [ReportController::class, 'inventory'])->name('api.reports.inventory')->middleware('store.active')->middleware('feature:reports.basic');
         Route::get('/reports/treasury', [ReportController::class, 'treasury'])->name('api.reports.treasury')->middleware('store.active')->middleware('feature:reports.basic');
         Route::get('/reports/top-items', [ReportController::class, 'topItems'])->name('api.reports.top_items')->middleware('store.active')->middleware('feature:reports.basic');
+        // ERP Copilot (experimental, local): AskCopilotRequest checks reports.view.
+        Route::post('/copilot/ask', [CopilotController::class, 'ask'])->name('api.copilot.ask')->middleware('throttle:20,1');
+        Route::post('/copilot/transcribe', [CopilotController::class, 'transcribe'])->name('api.copilot.transcribe')->middleware('throttle:20,1');
+        Route::get('/copilot/analytics/sales', [CopilotController::class, 'salesAnalytics'])->name('api.copilot.analytics.sales')->middleware(['store.active', 'feature:reports.basic', 'throttle:60,1']);
         Route::get('/reports/stock-drift', [ReportController::class, 'stockDrift'])->name('api.reports.stock_drift')->middleware('store.active')->middleware('feature:reports.basic');
         Route::get('/reports/items/{id}/card', [ReportController::class, 'itemCard'])->name('api.reports.item_card')->middleware('store.active')->middleware('feature:reports.basic');
         // SHOP-05: sales by cashier / category, customer debt aging, supplier payables (+ CSV), and

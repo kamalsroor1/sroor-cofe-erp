@@ -35,6 +35,13 @@ return [
         ],
     ],
 
+    // ERP Copilot (experimental, local): internal service from the erp-copilot repo.
+    'copilot' => [
+        'url' => env('COPILOT_URL'),
+        'key' => env('COPILOT_KEY'),
+        'timeout' => (int) env('COPILOT_TIMEOUT', 60),
+    ],
+
     'telegram' => [
         'bot_token' => env('TELEGRAM_BOT_TOKEN'),
         'chat_id' => env('TELEGRAM_CHAT_ID'),

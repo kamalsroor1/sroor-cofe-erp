@@ -1,0 +1,70 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api;
+
+use App\Actions\Copilot\AskCopilotAction;
+use App\Actions\Copilot\RunSalesAnalyticsAction;
+use App\Actions\Copilot\TranscribeCopilotAction;
+use App\DTOs\Copilot\AskCopilotDTO;
+use App\DTOs\Copilot\SalesAnalyticsQueryDTO;
+use App\DTOs\Copilot\TranscribeCopilotDTO;
+use App\DTOs\Reports\ReportFilterDTO;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\AskCopilotRequest;
+use App\Http\Requests\CopilotSalesAnalyticsRequest;
+use App\Http\Requests\TranscribeCopilotRequest;
+use App\Support\ActiveStore;
+use App\Support\TenantClock;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\UploadedFile;
+
+/** ERP Copilot (experimental, local): ask a question about this shop's data. */
+final class CopilotController extends Controller
+{
+    public function __construct(
+        private readonly AskCopilotAction $askCopilotAction,
+        private readonly RunSalesAnalyticsAction $runSalesAnalyticsAction,
+        private readonly TranscribeCopilotAction $transcribeCopilotAction,
+        private readonly TenantClock $tenantClock,
+    ) {}
+
+    public function ask(AskCopilotRequest $request): JsonResponse
+    {
+        $dto = AskCopilotDTO::fromArray([
+            ...$request->validated(),
+            'erp_token' => (string) $request->bearerToken(),
+            'tenant_id' => (string) tenant()?->getTenantKey(),
+            'store_id' => $request->header('X-Store-Id'),
+        ]);
+
+        return response()->json(['success' => true, 'data' => $this->askCopilotAction->execute($dto)]);
+    }
+
+    /** Voice input: the recorded question as text, for the user to review before asking. */
+    public function transcribe(TranscribeCopilotRequest $request): JsonResponse
+    {
+        $audio = $request->file('audio');
+        abort_unless($audio instanceof UploadedFile, 422);
+
+        $dto = TranscribeCopilotDTO::fromUpload((string) $audio->get(), (string) $audio->getMimeType());
+
+        return response()->json(['success' => true, 'data' => $this->transcribeCopilotAction->execute($dto)]);
+    }
+
+    /** Analytics layer: one aggregate query over sales lines, same scope and period rules as the reports. */
+    public function salesAnalytics(CopilotSalesAnalyticsRequest $request, ActiveStore $activeStore): JsonResponse
+    {
+        $period = ReportFilterDTO::fromArray(
+            $request->safe()->only(['period', 'preset', 'from', 'to', 'from_date', 'to_date']),
+            $activeStore->readFilter($request),
+            $this->tenantClock->businessNow(),
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->runSalesAnalyticsAction->execute(SalesAnalyticsQueryDTO::fromArray($request->validated(), $period)),
+        ]);
+    }
+}

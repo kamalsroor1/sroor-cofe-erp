@@ -1,0 +1,52 @@
+<?php
+
+// ERP Copilot (experimental, local).
+return [
+    'title' => 'Ibraa Assistant',
+    'beta' => 'Beta',
+    'open' => 'Open Ibraa Assistant',
+    'close' => 'Close',
+    'intro' => 'Ask me about sales, profit, stock and customer debts. I only read data; I never change anything.',
+    'placeholder' => 'Type your question… e.g. What were my top 5 items this month?',
+    'send' => 'Ask',
+    'thinking' => 'Checking the shop data…',
+    'unavailable' => 'The assistant is not available right now. Please try again later.',
+    'error' => 'Something went wrong. Please try again.',
+    'question_required' => 'Type a question first.',
+    'used_data' => 'Data used: :tools',
+    'seconds' => ':seconds s',
+    'clear' => 'New chat',
+    'suggestions' => [
+        'sales_month' => 'What are sales and net profit this month?',
+        'top_items' => 'What are the top 5 items sold this year?',
+        'low_stock' => 'Which items are running low?',
+        'debts' => 'Which customers owe the most?',
+    ],
+    'voice' => [
+        'start' => 'Ask by voice',
+        'stop' => 'Stop recording',
+        'recording' => 'Listening… tap to stop (:seconds s)',
+        'transcribing' => 'Turning your voice into text…',
+        'review' => 'Check the text, then press Ask.',
+        'empty' => 'I could not hear a question. Please try again.',
+        'denied' => 'Microphone access is blocked. Allow it in the browser settings.',
+        'unsupported' => 'Voice input is not supported in this browser.',
+    ],
+    'tools' => [
+        'get_sales_summary' => 'Sales summary',
+        'get_top_items' => 'Top items',
+        'get_sales_by_category' => 'Sales by category',
+        'get_low_stock_items' => 'Low-stock items',
+        'search_items' => 'Item search',
+        'get_top_customers' => 'Top customers',
+        'analyze_sales' => 'Sales analysis',
+        'erp_get' => 'Ibraa reports and lists',
+        'get_customer_aging' => 'Customer debt aging',
+    ],
+    'analytics' => [
+        'invalid_metrics' => 'Unknown metrics, or more than 4.',
+        'invalid_group_by' => 'Unknown grouping, or more than 2.',
+        'top_per_group_needs_two_groups' => 'Top per group needs exactly two groupings.',
+        'invalid_order_by' => 'Order by must be one of the requested metrics.',
+    ],
+];

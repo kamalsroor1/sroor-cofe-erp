@@ -146,6 +146,8 @@
           <span class="hidden xl:inline font-tajawal">{{ $t('settings.desktop_badge') }}</span>
         </button>
 
+        <CopilotLauncher />
+
         <NotificationsBell />
 
         <!-- Store switcher + journal status: full row on lg, compact chip on sm & md (tablet) -->
@@ -514,6 +516,7 @@ import BrandMark from '../Components/Brand/BrandMark.vue';
 import OfflineBanner from '../Components/Layout/OfflineBanner.vue';
 import SubscriptionBanner from '../Components/Layout/SubscriptionBanner.vue';
 import NotificationsBell from '../Components/Layout/NotificationsBell.vue';
+import CopilotLauncher from '../Components/Copilot/CopilotLauncher.vue';
 import StoreShiftSwitcher from '../Components/Layout/StoreShiftSwitcher.vue';
 import Swal from 'sweetalert2';
 import { trans } from '../helpers/trans';
