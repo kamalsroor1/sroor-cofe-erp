@@ -49,8 +49,9 @@ final class SpaSecurityHeaders
         $headers->set($name, ContentSecurityPolicy::spa($nonce, $this->isCentralHub($request)));
         $headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
         $headers->set('X-Content-Type-Options', 'nosniff');
-        // Nothing in the SPA uses camera/mic/geolocation today; a future web barcode scanner must lift camera=().
-        $headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+        // The mic is allowed for this origin only (ERP Copilot voice questions); camera/geolocation stay off.
+        // A future web barcode scanner must lift camera=().
+        $headers->set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()');
 
         return $response;
     }

@@ -62,6 +62,7 @@ final class SpaSecurityHeadersTest extends TenantTestCase
         $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertStringContainsString('camera=()', (string) $response->headers->get('Permissions-Policy'));
+        $this->assertStringContainsString('microphone=(self)', (string) $response->headers->get('Permissions-Policy'));
         $this->assertFalse($response->headers->has('Strict-Transport-Security'), 'HSTS is sent by nginx');
     }
 
