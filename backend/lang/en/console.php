@@ -7,6 +7,7 @@ return [
         'refused_production' => 'Refusing to generate demo data in production. Re-run with --force-unsafe if you really mean it.',
         'confirm_production' => 'This will generate demo data in PRODUCTION. Continue?',
         'aborted' => 'Aborted: production run was not confirmed.',
+        'invalid_scale' => '--scale must be between 1 and 20.',
         'existing_data' => 'Tenant already has operational data; re-run with --fresh to wipe it first.',
         'created_users' => 'Demo users were created:',
         'generated_password' => 'Generated password for the new demo users: :password',

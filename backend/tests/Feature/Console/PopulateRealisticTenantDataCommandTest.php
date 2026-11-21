@@ -136,4 +136,21 @@ final class PopulateRealisticTenantDataCommandTest extends TenantTestCase
 
         $this->assertExistingTenantUntouched();
     }
+
+    public function test_an_out_of_range_scale_is_refused_before_touching_any_tenant(): void
+    {
+        $this->app['env'] = 'testing';
+
+        foreach (['0', '21', 'x'] as $scale) {
+            $this->artisan('tenant:populate-realistic-data', [
+                'tenant' => (string) $this->existing->getTenantKey(),
+                '--fresh' => true,
+                '--scale' => $scale,
+            ])
+                ->expectsOutputToContain(__('console.populate_realistic_data.invalid_scale'))
+                ->assertFailed();
+        }
+
+        $this->assertExistingTenantUntouched();
+    }
 }

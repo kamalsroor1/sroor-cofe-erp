@@ -41,7 +41,8 @@ final class PopulateRealisticTenantDataCommand extends Command
                             {tenant=2m : The tenant slug or ID (default 2m)}
                             {--fresh : Wipe existing operational data first}
                             {--force-unsafe : Allow running in production (requires interactive confirmation)}
-                            {--password= : Password for newly created demo users; random if omitted}';
+                            {--password= : Password for newly created demo users; random if omitted}
+                            {--scale=1 : Volume multiplier 1-20 for daily sales and purchased stock (load and AI-copilot testing)}';
 
     protected $description = 'Generate an authentic 1-year demo operational dataset for a tenant (wipes existing data only with --fresh); refuses to run in production without --force-unsafe';
 
@@ -67,6 +68,13 @@ final class PopulateRealisticTenantDataCommand extends Command
 
                 return self::FAILURE;
             }
+        }
+
+        $scale = (int) $this->option('scale');
+        if ($scale < 1 || $scale > 20) {
+            $this->error(__('console.populate_realistic_data.invalid_scale'));
+
+            return self::FAILURE;
         }
 
         $tenantIdentifier = (string) $this->argument('tenant');
@@ -408,7 +416,7 @@ final class PopulateRealisticTenantDataCommand extends Command
             $selectedItemKeys = array_rand($items, rand(6, 9));
             foreach ((array) $selectedItemKeys as $key) {
                 $it = $items[$key];
-                $qty = rand(80, 200); // Large stock quantity
+                $qty = rand(80, 200) * $scale; // Large stock quantity (x --scale so scaled sales stay in stock)
                 $purchaseLines[] = [
                     'item_id' => $it->id,
                     'quantity' => (string) $qty,
@@ -503,8 +511,8 @@ final class PopulateRealisticTenantDataCommand extends Command
                 'notes' => 'يومية عمل منتظمة ومقفلة بالكامل',
             ]);
 
-            // Daily Invoices: 2 to 5 realistic orders per day
-            $dailyOrdersCount = rand(2, 5);
+            // Daily Invoices: 2 to 5 realistic orders per day (x --scale)
+            $dailyOrdersCount = rand(2 * $scale, 5 * $scale);
             $shiftCashSales = '0.000';
             $shiftCreditSales = '0.000';
 
