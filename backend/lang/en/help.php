@@ -29,5 +29,8 @@ return [
         'reports' => 'Reports',
         'users-roles' => 'Users & Permissions',
         'plans-billing' => 'Plans & Billing',
+        'customers' => 'Customers & Collections',
+        'stock' => 'Stock & Transfers',
+        'invoices' => 'Sales Invoices',
     ],
 ];

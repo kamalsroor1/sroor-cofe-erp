@@ -17,6 +17,7 @@
         v-model:purchase-date="form.purchase_date"
         v-model:supplier-invoice-ref="form.supplier_invoice_ref"
         :search-fn="searchSuppliers"
+        :supplier-option="supplierOption"
       />
 
       <!-- Items Table Card -->
@@ -75,6 +76,7 @@ const {
   error,
   errorMessage,
   retry,
+  supplierOption,
   form,
   searchSuppliers,
   searchItems,

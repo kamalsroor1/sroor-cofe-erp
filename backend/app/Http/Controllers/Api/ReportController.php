@@ -120,11 +120,12 @@ final class ReportController extends Controller
     {
         $dto = $this->buildDTO($request, $activeStore);
         $items = $this->getItemsProfitabilityReportAction->execute($dto, $dto->page, $dto->per_page);
+        $showCost = CostVisibility::allows($request->user());
 
         return response()->json([
             'success' => true,
-            'data' => ProfitVisibility::itemRows($items['rows']),
-            'totals' => ProfitVisibility::itemRow($items['totals']),
+            'data' => ProfitVisibility::itemRows($items['rows'], $showCost),
+            'totals' => ProfitVisibility::itemRow($items['totals'], $showCost),
             'meta' => $this->pageMeta($dto->page, $dto->per_page, $items['total']),
         ], 200);
     }
@@ -221,13 +222,14 @@ final class ReportController extends Controller
         // Owner decision 2026-11-15: item profitability and the branch comparison are reports.advanced
         // reports (their own routes 403); this bundle serves the basic tabs too, so it empties them.
         $advanced = ProfitVisibility::allows();
+        $showCost = CostVisibility::allows($request->user());
 
         return response()->json([
             'success' => true,
             'period' => $summary['period'],
             'summary' => ProfitVisibility::summary($summary['summary']),
-            'item_profits' => $advanced ? $items['rows'] : [],
-            'item_profits_totals' => $advanced ? $items['totals'] : [],
+            'item_profits' => $advanced ? ProfitVisibility::itemRows($items['rows'], $showCost) : [],
+            'item_profits_totals' => $advanced ? ProfitVisibility::itemRow($items['totals'], $showCost) : [],
             'store_breakdown' => $advanced ? $stores : [],
             'customer_sales' => $customers,
             'expenses_breakdown' => $expenses,
@@ -253,7 +255,8 @@ final class ReportController extends Controller
         // 500); FilterReportRequest::authorize() is the same admin-or-reports.view check.
         $dto = $this->buildDTO($request, $activeStore);
         $sortBy = (string) ($request->validated('sort_by') ?? 'revenue');
-        if ($sortBy === 'profit' && ! ProfitVisibility::allows()) {
+        $showCost = CostVisibility::allows($request->user());
+        if ($sortBy === 'profit' && ! ($showCost && ProfitVisibility::allows())) {
             $sortBy = 'revenue'; // the order alone would reveal per-item profit
         }
         $items = $this->getItemsProfitabilityReportAction->execute($dto, 1, self::TOP_ITEMS_LIMIT, $sortBy);
@@ -261,7 +264,7 @@ final class ReportController extends Controller
         return response()->json([
             'success' => true,
             'ranked_by' => $sortBy,
-            'top_items' => ProfitVisibility::itemRows($items['rows']),
+            'top_items' => ProfitVisibility::itemRows($items['rows'], $showCost),
         ], 200);
     }
 

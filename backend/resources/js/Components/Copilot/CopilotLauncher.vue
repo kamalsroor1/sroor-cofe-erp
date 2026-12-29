@@ -1,18 +1,37 @@
 <script setup>
 import { ref, computed, nextTick, watch } from 'vue';
-import { Sparkles, X, Send, RotateCcw, Database, Mic, Square, Loader2 } from 'lucide-vue-next';
+import { useRoute, useRouter } from 'vue-router';
+import { Sparkles, X, Send, RotateCcw, Database, Mic, Square, Loader2, Eye } from 'lucide-vue-next';
 import { useAuthStore } from '../../stores/auth';
 import { useCopilot, renderCopilotText } from '../../Composables/useCopilot';
+import { useCopilotBrief } from '../../Composables/useCopilotBrief';
 import { useTrans } from '../../Composables/useTrans';
 import { useVoiceInput } from '../../Composables/useVoiceInput';
+import { useRoutePermission } from '../../Composables/useRoutePermission';
+import { useAppConfigStore } from '../../stores/appConfig';
+import { copilotScreen } from '../../helpers/copilotScreen';
+import CopilotBrief from './CopilotBrief.vue';
+import CopilotDraftCard from './CopilotDraftCard.vue';
 
 // ERP Copilot (experimental): header button + side panel. Shown to report readers only; the
 // server re-checks reports.view and answers with the caller's own permissions.
 const authStore = useAuthStore();
 const { t } = useTrans();
+const route = useRoute();
+const router = useRouter();
+const { canAccessPath } = useRoutePermission();
+const appConfigStore = useAppConfigStore();
 const { messages, isAsking, ask, reset } = useCopilot();
 
 const canUse = computed(() => authStore.hasPermission('reports.view'));
+const {
+  brief,
+  lines: briefLines,
+  isLoading: isBriefLoading,
+  isNew: isBriefNew,
+  load: loadBrief,
+  markSeen,
+} = useCopilotBrief();
 const isOpen = ref(false);
 const draft = ref('');
 const scrollRef = ref(null);
@@ -33,12 +52,43 @@ const voiceStatus = computed(() => {
   return voiceReview.value ? t('copilot.voice.review') : '';
 });
 
-const suggestions = computed(() =>
-  ['sales_month', 'top_items', 'low_stock', 'debts'].map((key) => t(`copilot.suggestions.${key}`))
-);
+// The page behind the panel: a code and an id, so "how much does he owe?" needs no name.
+const screen = computed(() => copilotScreen(route));
+const RECORD_QUESTIONS = {
+  customer: ['customer_debt', 'customer_items'],
+  supplier: ['supplier_debt'],
+  item: ['item_monthly', 'item_stock'],
+  invoice: ['invoice_paid'],
+  stock_count: ['stock_count_result'],
+};
+const openRecord = computed(() => screen.value?.record?.type || null);
 
-const toolsLabel = (tools) => tools.map((name) => t(`copilot.tools.${name}`)).join('، ');
+const canOrder = computed(
+  () => authStore.hasPermission('purchases.create') && appConfigStore.hasFeature('purchases.manage')
+);
+const suggestions = computed(() => {
+  const keys = [
+    'sales_month',
+    'top_items',
+    'low_stock',
+    'debts',
+    'how_to',
+    ...(canOrder.value ? ['order_low_stock'] : []),
+  ];
+  const about = RECORD_QUESTIONS[openRecord.value] || [];
+  return [...about.map((key) => t(`copilot.screen.ask.${key}`)), ...keys.map((key) => t(`copilot.suggestions.${key}`))];
+});
+
+const toolsLabel = (tools) => tools.map((name) => t(`copilot.tools.${name}`)).join(' · ');
 const seconds = (ms) => (ms / 1000).toFixed(1);
+
+// "How do I…?" answers name a screen: a button opens it, unless this user cannot.
+const openLinks = (links) =>
+  (links || []).filter(({ route: name }) => router.hasRoute(name) && canAccessPath({ name }));
+const goTo = async (name) => {
+  await router.push({ name });
+  isOpen.value = false;
+};
 
 const submit = async (text) => {
   const question = (text ?? draft.value).trim();
@@ -46,14 +96,29 @@ const submit = async (text) => {
   draft.value = '';
   voiceReview.value = false;
   voice.error.value = '';
-  await ask(question);
+  await ask(question, screen.value);
 };
 
 const open = async () => {
   isOpen.value = true;
+  markSeen();
   await nextTick();
   inputRef.value?.focus();
 };
+
+// Figures and follow-ups belong to one branch: switching starts over.
+watch(
+  () => (canUse.value ? authStore.activeStoreId : null),
+  (storeId) => {
+    reset();
+    if (storeId) loadBrief();
+  },
+  { immediate: true }
+);
+
+watch(isBriefNew, (isNew) => {
+  if (isNew && isOpen.value) markSeen();
+});
 
 watch(isOpen, (value) => {
   if (!value) voice.cancel();
@@ -72,13 +137,16 @@ watch(
   <div v-if="canUse">
     <button
       type="button"
-      class="min-h-[44px] px-2.5 py-1.5 bg-theme-light hover:brightness-95 border border-theme-border rounded-xl sm:rounded-2xl text-xs font-bold text-theme-primary flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-2xs"
+      class="relative min-h-[44px] px-2.5 py-1.5 bg-theme-light hover:brightness-95 border border-theme-border rounded-xl sm:rounded-2xl text-xs font-bold text-theme-primary flex items-center gap-1.5 transition cursor-pointer active:scale-95 shadow-2xs"
       :title="$t('copilot.open')"
       :aria-label="$t('copilot.open')"
       @click="open"
     >
       <Sparkles class="w-4 h-4" />
       <span class="hidden xl:inline font-tajawal">{{ $t('copilot.title') }}</span>
+      <span v-if="isBriefNew" class="absolute top-1 end-1 w-2 h-2 rounded-full bg-rose-500">
+        <span class="sr-only">{{ $t('copilot.brief.badge') }}</span>
+      </span>
     </button>
 
     <Teleport to="body">
@@ -128,6 +196,7 @@ watch(
           <div ref="scrollRef" class="flex-1 overflow-y-auto p-3 space-y-3 text-sm">
             <div v-if="!messages.length" class="space-y-3">
               <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400">{{ $t('copilot.intro') }}</p>
+              <CopilotBrief :date="brief?.date" :lines="briefLines" :is-loading="isBriefLoading" @ask="submit" />
               <div class="grid gap-2">
                 <button
                   v-for="(s, i) in suggestions"
@@ -163,6 +232,16 @@ watch(
                   <!-- renderCopilotText escapes all HTML before adding bold/list markup. -->
                   <!-- eslint-disable-next-line vue/no-v-html -->
                   <div v-else class="space-y-1.5" v-html="renderCopilotText(m.text)"></div>
+                  <CopilotDraftCard v-for="(d, k) in m.drafts || []" :key="k" :draft="d" @open="isOpen = false" />
+                  <button
+                    v-for="link in openLinks(m.links)"
+                    :key="link.route"
+                    type="button"
+                    class="w-full min-h-[44px] px-3 rounded-xl bg-theme-light border border-theme-border text-theme-primary text-xs font-bold cursor-pointer active:scale-95 transition"
+                    @click="goTo(link.route)"
+                  >
+                    {{ $t('copilot.open_screen', { screen: link.label }) }}
+                  </button>
                   <div
                     v-if="!m.error && (m.tools?.length || m.durationMs)"
                     class="pt-1.5 mt-1 border-t border-slate-200/70 dark:border-slate-800 flex items-center gap-1.5 text-[10px] text-slate-400"
@@ -204,6 +283,13 @@ watch(
             </div>
           </div>
 
+          <p
+            v-if="openRecord"
+            class="px-3 pt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5"
+          >
+            <Eye class="w-3.5 h-3.5 shrink-0" />
+            {{ $t(`copilot.screen.${openRecord}`) }}
+          </p>
           <div
             v-if="voiceStatus"
             class="px-3 pt-2 text-[11px] font-bold flex items-center gap-1.5"

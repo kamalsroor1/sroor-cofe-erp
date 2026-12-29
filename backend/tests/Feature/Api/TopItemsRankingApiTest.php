@@ -112,4 +112,21 @@ final class TopItemsRankingApiTest extends TenantTestCase
         $this->getJson($analytics.'gross_profit&group_by=month', $headers)->assertOk();
         $this->getJson($analytics.'quantity,revenue&group_by=item', $headers)->assertOk();
     }
+
+    public function test_a_user_who_may_not_see_costs_gets_no_profit_per_item_in_any_report(): void
+    {
+        $tenant = $this->createTenant();
+        $this->seedSales($tenant);
+        $period = '?period=custom&from=2026-03-01&to=2026-03-31';
+        $rows = fn (string $uri, string $key, array $headers): array => $this->getJson('/api/v1/reports/'.$uri, $headers)->assertOk()->json($key);
+        $viewer = $this->tenantHeaders($tenant, $this->createTenantUser($tenant, null, ['reports.view']));
+        $admin = $this->tenantHeaders($tenant);
+
+        foreach (['top-items' => 'top_items.0', 'items' => 'data.0', 'comprehensive' => 'item_profits.0'] as $report => $row) {
+            $this->assertArrayHasKey('profit', $rows($report.$period, $row, $admin), $report);
+            $this->assertSame([], array_intersect(['profit', 'margin', 'total_cogs', 'gross_cogs', 'returned_cogs'], array_keys($rows($report.$period, $row, $viewer))), $report);
+        }
+        $this->assertArrayNotHasKey('profit', $rows('items'.$period, 'totals', $viewer));
+        $this->getJson('/api/v1/reports/top-items'.$period.'&sort_by=profit', $viewer)->assertOk()->assertJsonPath('ranked_by', 'revenue');
+    }
 }

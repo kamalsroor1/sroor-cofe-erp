@@ -202,6 +202,15 @@ final class CopilotSalesAnalyticsApiTest extends TenantTestCase
         $this->analytics(['from' => '2025-01-01', 'to' => '2026-03-31'])->assertUnprocessable();
     }
 
+    public function test_a_user_who_may_not_see_costs_gets_no_profit_per_item(): void
+    {
+        $viewer = $this->tenantHeaders($this->tenant, $this->createTenantUser($this->tenant, null, ['reports.view']));
+
+        $this->analytics(['metrics' => 'revenue,gross_profit', 'group_by' => 'item'], $viewer)->assertForbidden();
+        $this->analytics(['metrics' => 'cost', 'group_by' => 'item'], $viewer)->assertForbidden();
+        $this->analytics(['metrics' => 'revenue', 'group_by' => 'item'], $viewer)->assertOk();
+    }
+
     public function test_guest_and_users_without_reports_view_are_refused(): void
     {
         $this->getJson(self::URL, $this->tenantGuestHeaders($this->tenant))->assertUnauthorized();

@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api;
 
 use App\Actions\Copilot\AskCopilotAction;
+use App\Actions\Copilot\GetDailyBriefAction;
 use App\Actions\Copilot\ListPartyBalancesAction;
 use App\Actions\Copilot\RunSalesAnalyticsAction;
+use App\Actions\Copilot\SearchHelpAction;
 use App\Actions\Copilot\TranscribeCopilotAction;
 use App\DTOs\Copilot\AskCopilotDTO;
+use App\DTOs\Copilot\DailyBriefQueryDTO;
 use App\DTOs\Copilot\PartyBalancesQueryDTO;
 use App\DTOs\Copilot\SalesAnalyticsQueryDTO;
 use App\DTOs\Copilot\TranscribeCopilotDTO;
 use App\DTOs\Reports\ReportFilterDTO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AskCopilotRequest;
+use App\Http\Requests\CopilotDailyBriefRequest;
+use App\Http\Requests\CopilotHelpRequest;
 use App\Http\Requests\CopilotPartyBalancesRequest;
 use App\Http\Requests\CopilotSalesAnalyticsRequest;
 use App\Http\Requests\TranscribeCopilotRequest;
 use App\Models\User;
+use App\Services\Entitlements\PlanEnforcer;
 use App\Support\ActiveStore;
 use App\Support\TenantClock;
 use Illuminate\Http\JsonResponse;
@@ -32,10 +38,11 @@ final class CopilotController extends Controller
         private readonly RunSalesAnalyticsAction $runSalesAnalyticsAction,
         private readonly TranscribeCopilotAction $transcribeCopilotAction,
         private readonly ListPartyBalancesAction $listPartyBalancesAction,
+        private readonly GetDailyBriefAction $getDailyBriefAction,
         private readonly TenantClock $tenantClock,
     ) {}
 
-    public function ask(AskCopilotRequest $request): JsonResponse
+    public function ask(AskCopilotRequest $request, PlanEnforcer $plan): JsonResponse
     {
         $dto = AskCopilotDTO::fromArray([
             ...$request->validated(),
@@ -43,6 +50,7 @@ final class CopilotController extends Controller
             'tenant_id' => (string) tenant()?->getTenantKey(),
             'store_id' => $request->header('X-Store-Id'),
             'user_id' => $request->user()?->getAuthIdentifier(),
+            'drafts' => $request->allowedDrafts($plan),
         ]);
 
         return response()->json(['success' => true, 'data' => $this->askCopilotAction->execute($dto)]);
@@ -77,6 +85,26 @@ final class CopilotController extends Controller
             'success' => true,
             'data' => $this->runSalesAnalyticsAction->execute(SalesAnalyticsQueryDTO::fromArray($request->validated(), $period)),
         ]);
+    }
+
+    /** The morning brief shown when the assistant opens. Costs nothing: no model is called. */
+    public function brief(CopilotDailyBriefRequest $request, ActiveStore $activeStore): JsonResponse
+    {
+        $dto = DailyBriefQueryDTO::fromArray([
+            'today' => $this->tenantClock->businessDate(),
+            'store_id' => $activeStore->readFilter($request),
+            'can_see_stock' => $request->canSeeStock(),
+        ]);
+
+        return response()->json(['success' => true, 'data' => $this->getDailyBriefAction->execute($dto)]);
+    }
+
+    /** How to do something in the system, from the help centre's own articles. */
+    public function help(CopilotHelpRequest $request, SearchHelpAction $searchHelp): JsonResponse
+    {
+        $locale = (string) ($request->validated('locale') ?? 'ar');
+
+        return response()->json(['success' => true, 'data' => $searchHelp->execute((string) $request->validated('q'), $locale)]);
     }
 
     /** Who owes whom: customers or suppliers with an open balance in one explicit direction. */

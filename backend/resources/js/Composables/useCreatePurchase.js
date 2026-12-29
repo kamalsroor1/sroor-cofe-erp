@@ -1,4 +1,4 @@
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import api from '../Services/api';
 import Swal from 'sweetalert2';
@@ -6,6 +6,7 @@ import { useTrans } from './useTrans';
 import { useLoadError } from './useLoadError';
 import { businessToday } from './useBusinessDate';
 import { useRemoteOptions } from './useRemoteOptions';
+import { pendingDraft, takeDraft } from '../helpers/copilotDraft';
 import { isPositive, normalize } from '../helpers/decimal';
 
 /** Prefilled line quantity: the first positive of quantity / suggested qty ('0.000' is not a quantity), else 10. */
@@ -20,8 +21,9 @@ export function useCreatePurchase() {
     const { error, errorMessage, clearError, setError } = useLoadError();
     const isLoading = ref(false);
 
-    const { searchFn: searchSuppliers } = useRemoteOptions('suppliers');
+    const { searchFn: searchSuppliers, fetchOption: fetchSupplierOption } = useRemoteOptions('suppliers');
     const { searchFn: searchItems, fetchOption: fetchItemOption } = useRemoteOptions('items');
+    const supplierOption = ref(null);
     const isSubmitting = ref(false);
 
     const form = reactive({
@@ -63,19 +65,11 @@ export function useCreatePurchase() {
         line.cost_price = option?.raw?.cost_price?.toString() || '0.000';
     };
 
-    const hydratePrefill = async () => {
-        if (!route.query.prefill) return;
+    /** Fills the basket. Lines the user already typed stay; a prefilled item replaces its own line. */
+    const fillItems = async (prefilled) => {
         isLoading.value = true;
         clearError();
         try {
-            let prefilled = [];
-            try {
-                prefilled = JSON.parse(route.query.prefill);
-            } catch {
-                // Malformed prefill param: start with an empty basket.
-            }
-            if (!Array.isArray(prefilled) || prefilled.length === 0) return;
-
             // Item labels are not part of the prefill payload: read them by id so the picker shows names.
             const options = await Promise.all(
                 prefilled.map(async (p) => {
@@ -83,16 +77,44 @@ export function useCreatePurchase() {
                     return (await fetchItemOption(id)) || { value: id, label: p.name || `#${id}`, raw: p };
                 })
             );
-            form.items = prefilled.map((p, idx) => ({
-                item_id: p.item_id || p.id,
-                item_option: options[idx],
-                quantity: prefillQuantity(p),
-                cost_price: normalize(p.cost_price ?? '0'),
-            }));
+            const lines = prefilled.map((p, idx) => {
+                // Left empty when this user may not see costs: a line must not be saved at zero by accident.
+                const cost = p.cost_price ?? options[idx].raw?.cost_price ?? '';
+                return {
+                    item_id: p.item_id || p.id,
+                    item_option: options[idx],
+                    quantity: prefillQuantity(p),
+                    cost_price: cost === '' ? '' : normalize(cost),
+                };
+            });
+            const ids = new Set(lines.map((line) => String(line.item_id)));
+            form.items = [...form.items.filter((it) => it.item_id && !ids.has(String(it.item_id))), ...lines];
         } catch (err) {
             setError(err);
         } finally {
             isLoading.value = false;
+        }
+    };
+
+    const hydratePrefill = async () => {
+        let prefilled = [];
+        try {
+            prefilled = JSON.parse(route.query.prefill || '[]');
+        } catch {
+            // Malformed prefill param: start with an empty basket.
+        }
+        if (Array.isArray(prefilled) && prefilled.length) await fillItems(prefilled);
+    };
+
+    /** A draft from the assistant, also while the form is already open. Only the user can save it. */
+    const applyDraft = async () => {
+        const draft = takeDraft('purchase');
+        if (!draft) return;
+        await fillItems(draft.items);
+        const supplier = draft.supplier_id ? await fetchSupplierOption(draft.supplier_id) : null;
+        if (supplier) {
+            supplierOption.value = supplier;
+            form.supplier_id = supplier.value;
         }
     };
 
@@ -138,6 +160,7 @@ export function useCreatePurchase() {
     };
 
     onMounted(hydratePrefill);
+    watch(pendingDraft, applyDraft, { immediate: true });
 
     return {
         isLoading,
@@ -145,6 +168,7 @@ export function useCreatePurchase() {
         errorMessage,
         retry: hydratePrefill,
         form,
+        supplierOption,
         searchSuppliers,
         searchItems,
         isSubmitting,

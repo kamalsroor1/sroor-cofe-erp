@@ -24,7 +24,8 @@ function parseMarkdownArticle(rawContent) {
 
     for (const rawLine of lines) {
         const line = rawLine.trim();
-        if (!line) continue;
+        // "@screen …" tells the assistant which page the section is about; it is not text to read.
+        if (!line || line.startsWith('@screen ')) continue;
 
         if (line.startsWith('# ') && !title) {
             title = line.slice(2).trim();

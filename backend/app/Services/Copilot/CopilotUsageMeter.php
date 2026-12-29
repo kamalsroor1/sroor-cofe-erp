@@ -61,6 +61,24 @@ final class CopilotUsageMeter
         $usage->update(['status' => CopilotUsage::STATUS_FAILED]);
     }
 
+    /** No answer came. Only a call that never got through (DNS, refused) is sure to have cost nothing. */
+    public function lost(CopilotUsage $usage, string $error): void
+    {
+        preg_match('/cURL error (6|7)\b/', $error) === 1 ? $this->cancel($usage) : $this->failed($usage);
+    }
+
+    /** The service answered with an error: 503 (busy) and 403 are refused before the model is asked. */
+    public function refused(CopilotUsage $usage, int $status): void
+    {
+        in_array($status, [403, 503], true) ? $this->cancel($usage) : $this->failed($usage);
+    }
+
+    /** The question never reached the model: it cost nothing, so it counts for nothing. */
+    private function cancel(CopilotUsage $usage): void
+    {
+        $usage->delete();
+    }
+
     private function isUsedUp(string $month, string $kind, int $limit): bool
     {
         $attempts = fn (): Builder => CopilotUsage::query()->where('month', $month)->where('kind', $kind);

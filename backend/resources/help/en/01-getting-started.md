@@ -1,17 +1,27 @@
-# Getting Started & Initial Setup
+# First run and shop setup
 
-Welcome to the Sales, Inventory, and Point of Sale ERP. This quick guide walks you through setting up your shop and making your first sale in minutes.
+The basic steps before your first sale.
 
-## 1. Complete Business Identity & Settings
-- Open **Business Settings** from the System Management menu.
-- Enter your **Trade Name**, **Official Phone Number**, **Address**, and legal registration numbers (Commercial Register and Tax ID).
-- Select your **Primary Currency**, **Time Zone**, and **Business Day Cutoff** if your shop operates past midnight.
-- Upload your Light and Dark mode logos and customize your thermal receipt header and footer.
+## 1. Shop name, details and currency
+@screen settings.index | Business Settings
+- Open **Business Settings** from the side menu.
+- Fill in **Business / Enterprise Name**, phone, address and tax details.
+- Check the **Currency**, the time zone and when the business day starts if you work past midnight.
+- Press **Save Changes** in every tab you edit.
 
-## 2. Configure Branches & Warehouses
-- Under **Stores & Branches**, review your main branch details or add additional retail branches and distribution vans.
-- Switch between active branches anytime using the top header bar.
+## 2. Logo and receipt text
+@screen settings.index | Business Settings
+- In **Business Settings** open the **Branding & Identity** tab.
+- Upload a logo for light mode and one for dark mode.
+- Write the **Receipt header** (up to 6 lines) and the **Receipt footer**.
+- To print the logo: in the **Printing** tab turn on **Show logo on printed receipts & invoices**.
+- Press **Save Changes**.
 
-## 3. "Getting Started" Checklist on the Dashboard
-- The **Main Dashboard** displays your onboarding checklist automatically.
-- Completed steps turn green, and you can click any step to go directly to its screen or click the **?** icon next to a step to read its guide.
+## 3. Add branches and warehouses
+@screen stores.index | Stores & Branches
+- In **Stores & Branches** check the main branch or add your other branches.
+- Your plan sets how many branches you can have.
+
+## 4. Change the system language
+- Open the user menu at the top of the screen and press the name of the other language (**English** or **العربية**).
+- The choice is saved for each user separately.

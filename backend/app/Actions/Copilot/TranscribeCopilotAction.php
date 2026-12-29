@@ -42,16 +42,16 @@ final class TranscribeCopilotAction
                     'mime_type' => $dto->mimeType,
                 ]);
         } catch (ConnectionException $e) {
-            $this->meter->failed($usage);
+            $this->meter->lost($usage, $e->getMessage());
             Log::warning('copilot: transcribe unreachable', ['error' => $e->getMessage()]);
             throw CopilotUnavailableException::unavailable();
         }
 
         $text = $response->json('text');
         if (! $response->successful() || ! is_string($text)) {
-            $this->meter->failed($usage);
+            $this->meter->refused($usage, $response->status());
             Log::warning('copilot: transcribe bad response', ['status' => $response->status()]);
-            throw CopilotUnavailableException::unavailable();
+            throw CopilotUnavailableException::fromError($response->json('error'));
         }
 
         $this->meter->done($usage, (array) $response->json());

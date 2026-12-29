@@ -1,11 +1,18 @@
-# Financial & Inventory Reports
+# Reports
 
-The Reports center provides a complete financial and inventory overview per branch or across the entire business.
+All reports are on one screen, each in its own tab.
 
-## 1. Financial & Profit Reports
-- **Sales & Profit Summary**: Displays gross sales, cost of goods sold (COGS), operating expenses, and net profit over the selected date range.
-- **Performance & Peak Hours**: Analyzes peak business hours, payment method distribution, and top-selling items.
+## 1. Sales and profit report
+@screen reports.index | Financial & Profit Reports
+- In **Financial & Profit Reports** open the **Sales & Profit** tab and choose the period.
+- It shows sales, cost of goods, expenses and net profit.
+- For the profit of each item open the **Item Profitability** tab.
 
-## 2. Inventory Valuation & Stock Drift
-- **Stock Valuation & Movements**: Shows current inventory value at both cost price and retail selling price.
-- **Stock Drift Report**: Compares each item's master stock balance against the sum of its branch quantities to detect any accounting discrepancy immediately.
+## 2. Stock value and stock differences
+@screen reports.index | Financial & Profit Reports
+- In **Financial & Profit Reports** the **Inventory Valuation** tab shows the value of the goods you have.
+- The **Stock Drift** tab compares an item's total stock with the sum of its branches.
+
+## 3. Movements of one item
+@screen items.index | Items & Prices
+- The movements of an item (in and out) open from its row in **Items & Prices**.

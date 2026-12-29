@@ -70,24 +70,25 @@ final class ProfitVisibility
 
     /**
      * @param  array<array-key, mixed>  $row  one item row or the totals row
+     * @param  bool  $showCost  CostVisibility::allows(): revenue - profit = cost, so without it the same keys go
      * @return array<array-key, mixed>
      */
-    public static function itemRow(array $row): array
+    public static function itemRow(array $row, bool $showCost = true): array
     {
-        return self::allows() ? $row : array_diff_key($row, array_flip(self::ITEM_KEYS));
+        return $showCost && self::allows() ? $row : array_diff_key($row, array_flip(self::ITEM_KEYS));
     }
 
     /**
      * @param  list<array<string, mixed>>  $rows
      * @return list<array<string, mixed>>
      */
-    public static function itemRows(array $rows): array
+    public static function itemRows(array $rows, bool $showCost = true): array
     {
-        if (self::allows()) {
+        if ($showCost && self::allows()) {
             return $rows;
         }
 
-        return array_map(static fn (array $row): array => self::itemRow($row), $rows);
+        return array_map(static fn (array $row): array => self::itemRow($row, $showCost), $rows);
     }
 
     /**

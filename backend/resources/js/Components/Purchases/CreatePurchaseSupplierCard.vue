@@ -14,6 +14,7 @@
           :model-value="supplierId"
           @update:model-value="$emit('update:supplierId', $event)"
           :search-fn="searchFn"
+          :selected-option="supplierOption"
           :label="$t('purchases.supplier')"
           :placeholder="$t('purchases.select_supplier')"
           required
@@ -60,6 +61,7 @@ defineProps({
   purchaseDate: { type: String, default: '' },
   supplierInvoiceRef: { type: String, default: '' },
   searchFn: { type: Function, required: true },
+  supplierOption: { type: Object, default: null },
 });
 
 defineEmits(['update:supplierId', 'update:purchaseDate', 'update:supplierInvoiceRef']);

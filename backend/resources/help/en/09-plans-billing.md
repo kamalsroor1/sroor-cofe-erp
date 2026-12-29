@@ -1,10 +1,12 @@
-# Plans, Subscription & Support
+# Plan, subscription and support
 
-Your workspace limits and enabled features are governed by your active subscription plan.
+Your plan's limits, changing it, and contacting support.
 
-## 1. Plan Limits & Entitlements
-- Your plan defines the maximum number of **Branches**, **Users**, **Items**, and **Monthly Invoices**, as well as advanced features such as Stock Transfers, Advanced Reports, and Audit Logs.
-- When you approach a plan limit or attempt to open a gated feature, a clear notice is displayed.
+## 1. Plan limits and upgrades
+@screen billing.index | Subscription & billing
+- The plan sets the number of branches, users, items and invoices, and which features you have.
+- In **Subscription & billing** you can see your plan and request a change.
 
-## 2. Upgrading & Contacting Technical Support
-- To upgrade your plan, increase branch or user limits, or request technical assistance, click the **Contact Support** button at the top of the Help Center to chat directly with our support team on WhatsApp.
+## 2. Contact support
+@screen help.index | Help & Support Center
+- In **Help & Support Center** press the contact support button.

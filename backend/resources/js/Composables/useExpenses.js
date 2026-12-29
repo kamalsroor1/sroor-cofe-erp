@@ -1,9 +1,10 @@
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import api from '../Services/api';
 import Swal from 'sweetalert2';
 import { useTrans } from './useTrans';
 import { useLoadError } from './useLoadError';
 import { businessToday } from './useBusinessDate';
+import { pendingDraft, takeDraft } from '../helpers/copilotDraft';
 
 export function useExpenses() {
     const { t } = useTrans();
@@ -126,6 +127,25 @@ export function useExpenses() {
         });
         showExpenseModal.value = true;
     };
+
+    // A draft from the assistant opens the normal form filled in; only the user can save it.
+    watch(
+        pendingDraft,
+        () => {
+            const draft = takeDraft('expense');
+            if (!draft) return;
+            openCreateModal();
+            Object.assign(form, {
+                title: draft.title,
+                category: t(`expenses.cc_${draft.cost_center}`),
+                cost_center: draft.cost_center,
+                amount: draft.amount,
+                expense_date: draft.date || businessToday(),
+                payment_method: draft.payment_method,
+            });
+        },
+        { immediate: true }
+    );
 
     const openEditModal = (e) => {
         editingExpense.value = e;

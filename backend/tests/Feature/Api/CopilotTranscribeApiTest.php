@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Models\CopilotUsage;
 use App\Models\Tenant;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
@@ -116,5 +117,14 @@ final class CopilotTranscribeApiTest extends TenantTestCase
         $this->post('/api/v1/copilot/transcribe', ['audio' => $this->webm()], $this->tenantHeaders($this->tenant))
             ->assertStatus(503)
             ->assertJsonPath('message', __('copilot.unavailable'));
+    }
+
+    public function test_a_busy_service_says_so_and_costs_the_shop_nothing(): void
+    {
+        Http::fake(['*/transcribe' => Http::response(['error' => 'busy'], 503)]);
+
+        $this->post('/api/v1/copilot/transcribe', ['audio' => $this->webm()], $this->tenantHeaders($this->tenant))
+            ->assertStatus(503)->assertJsonPath('message', __('copilot.busy'));
+        $this->inTenant($this->tenant, fn () => $this->assertSame(0, CopilotUsage::query()->count()));
     }
 }

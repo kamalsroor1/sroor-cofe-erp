@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import api from '../Services/api';
+import { copilotHistory } from '../helpers/copilotHistory';
 import { useTrans } from './useTrans';
 
 /**
@@ -11,15 +12,26 @@ export function useCopilot() {
     const messages = ref([]);
     const isAsking = ref(false);
 
-    const ask = async (question) => {
+    // Bumped by reset(): an answer that arrives later belongs to a conversation that is gone.
+    let conversation = 0;
+
+    /** screen: the page open behind the panel, from copilotScreen(). */
+    const ask = async (question, screen = null) => {
         const text = (question || '').trim();
         if (!text || isAsking.value) return;
 
+        const mine = conversation;
+        const history = copilotHistory(messages.value);
         messages.value.push({ role: 'user', text });
         isAsking.value = true;
         try {
             // The copilot runs a tool loop over the reports: allow more than the default 30 s.
-            const { data } = await api.post('/copilot/ask', { question: text }, { timeout: 90000 });
+            const { data } = await api.post(
+                '/copilot/ask',
+                { question: text, history, screen: screen || undefined },
+                { timeout: 90000 }
+            );
+            if (mine !== conversation) return;
             const answer = data?.data || {};
             messages.value.push({
                 role: 'assistant',
@@ -27,20 +39,26 @@ export function useCopilot() {
                 tools: (answer.tool_calls || []).map((call) => call.name),
                 suggestions: answer.suggestions || [],
                 durationMs: answer.duration_ms ?? null,
+                context: answer.context || null,
+                drafts: answer.drafts || [],
+                links: answer.links || [],
             });
         } catch (error) {
+            if (mine !== conversation) return;
             messages.value.push({
                 role: 'assistant',
                 error: true,
                 text: error?.response?.data?.message || t('copilot.error'),
             });
         } finally {
-            isAsking.value = false;
+            if (mine === conversation) isAsking.value = false;
         }
     };
 
     const reset = () => {
+        conversation++;
         messages.value = [];
+        isAsking.value = false;
     };
 
     return { messages, isAsking, ask, reset };

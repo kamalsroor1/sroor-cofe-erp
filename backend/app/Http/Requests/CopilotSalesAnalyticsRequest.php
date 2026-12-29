@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Services\Entitlements\PlanEnforcer;
 use App\Support\Copilot\SalesAnalyticsFields;
+use App\Support\CostVisibility;
 use App\Support\ProfitVisibility;
 use Illuminate\Validation\Validator;
 
@@ -68,7 +69,8 @@ final class CopilotSalesAnalyticsRequest extends FilterReportRequest
     /**
      * The analytics answer must not reveal what the reports hide (ProfitVisibility): without
      * reports.advanced a shop gets the period's gross profit only, never cost, and never profit per
-     * item, category, customer, cashier or branch.
+     * item, category, customer, cashier or branch. And a user who may not see purchase costs
+     * (items.view_cost) gets neither cost nor profit of any such detail.
      */
     protected function passedValidation(): void
     {
@@ -78,6 +80,9 @@ final class CopilotSalesAnalyticsRequest extends FilterReportRequest
 
         if (in_array('cost', $metrics, true) || ($detailed && in_array('gross_profit', $metrics, true))) {
             app(PlanEnforcer::class)->assertFeature(ProfitVisibility::FEATURE);
+        }
+        if ($detailed && array_intersect(['cost', 'gross_profit'], $metrics) !== [] && ! CostVisibility::allows($this->user())) {
+            abort(403, __('auth.unauthorized'));
         }
     }
 

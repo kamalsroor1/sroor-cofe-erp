@@ -110,8 +110,8 @@ export function useSmartReorder() {
         const prefill = JSON.stringify(
             selectedItems.value.map((it) => ({
                 item_id: it.id,
-                quantity: it.suggested_reorder_qty,
-                cost_price: it.cost_price,
+                quantity: it.suggested_quantity,
+                cost_price: it.unit_cost,
             }))
         );
         router.push({

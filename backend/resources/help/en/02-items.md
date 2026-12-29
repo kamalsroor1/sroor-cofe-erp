@@ -1,16 +1,36 @@
-# Adding Items, Categories & Importing
+# Items, prices, barcodes and import
 
-Managing your item catalog is the foundation for fast POS checkout and accurate stock tracking.
+Everything about items: adding, pricing, labels and importing from Excel.
 
-## 1. Item Categories
-- Under **Item Categories**, create your main groups (e.g., Roasted Coffee, Hot Drinks, Supplies).
-- Categories appear as quick filter tabs on the POS screen for fast cashier access.
+## 1. Add an item category
+@screen categories.index | Item Categories
+- In **Item Categories** press **Add New Category**.
+- Categories help the cashier find an item faster.
 
-## 2. Creating a New Item
-- Under **Items & Prices**, click **Add New Item**.
-- Specify the **Item Name**, **Code or Barcode**, **Category**, and approved **Unit of Measure** (piece, kg, gram, box...).
-- Enter the **Cost Price**, **Retail Selling Price**, **Wholesale Price** (optional), and **Minimum Stock Level** for low-stock alerts.
+## 2. Add a new item
+@screen items.index | Items & Prices
+- In **Items & Prices** press the button to add a new item.
+- Fill in the item name and its code or barcode, and choose the **Category / Section** and the unit.
+- Enter **Last purchase price** and **Selling Price**. The **Wholesale price** is optional; 0 means same as retail.
+- Enter the **Reorder Point (Safety Level)** so the item shows as low when its stock drops.
+- If the item is sold by weight, turn on **Sold by weight**.
 
-## 3. Importing & Exporting Items
-- Upload your item catalog in bulk or export stock balances and prices for review.
-- Whenever a new item is created, the system initializes a zero stock row across all active branches automatically so no branch is ever skipped during stock checks.
+## 3. Change an item's selling price
+@screen items.index | Items & Prices
+- In **Items & Prices** press **Edit** next to the item.
+- Change the **Selling Price** or the **Wholesale price**, then press **Save**.
+- There is no bulk price change: each item is edited on its own.
+
+## 4. Print barcode and price labels
+@screen items.index | Items & Prices
+- In **Items & Prices** tick the items and press **Print labels**.
+- Choose the **Label size**, the **Barcode type** and the **Copies per item**.
+- Press **Continue to print**, then **Print**. Use a paper size equal to the label, with no margins.
+
+## 5. Import items from Excel
+@screen imports.index | Data import
+- In **Data import** choose **Items** and press **Continue**.
+- Press **Download template** and fill it in. Required columns: item name, unit and selling price.
+- Upload the file (xlsx or csv), review the rows, then confirm the import.
+- Items that already exist are skipped; the import does not change their prices.
+- Opening stock goes to the selected branch.

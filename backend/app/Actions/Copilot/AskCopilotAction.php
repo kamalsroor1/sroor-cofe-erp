@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Copilot;
 
 use App\DTOs\Copilot\AskCopilotDTO;
+use App\DTOs\Copilot\CopilotDraftDTO;
 use App\Exceptions\CopilotUnavailableException;
 use App\Models\CopilotUsage;
 use App\Services\Copilot\CopilotUsageMeter;
@@ -26,7 +27,7 @@ final class AskCopilotAction
     ) {}
 
     /**
-     * @return array{answer: string, tool_calls: list<array{name: string}>, suggestions: list<string>, duration_ms: int|null, model: string|null}
+     * @return array{answer: string, tool_calls: list<array{name: string}>, suggestions: list<string>, duration_ms: int|null, model: string|null, context: array<string, mixed>|null, drafts: list<array<string, mixed>>, links: list<array{route: string, label: string}>}
      */
     public function execute(AskCopilotDTO $dto): array
     {
@@ -45,6 +46,9 @@ final class AskCopilotAction
             'X-Shop-Currency' => rawurlencode($this->settings->currencyLabel()),
             'X-Hide-Names' => config('services.copilot.hide_names', true) ? '1' : '0',
         ];
+        if ($dto->drafts !== []) {
+            $headers['X-Drafts'] = implode(',', $dto->drafts);
+        }
         if ($dto->storeId !== null) {
             $headers['X-Store-Id'] = $dto->storeId;
         }
@@ -55,18 +59,22 @@ final class AskCopilotAction
             $response = Http::timeout((int) config('services.copilot.timeout', 60))
                 ->acceptJson()
                 ->withHeaders($headers)
-                ->post(rtrim($url, '/').'/ask', ['question' => $dto->question]);
+                ->post(rtrim($url, '/').'/ask', array_filter([
+                    'question' => $dto->question,
+                    'history' => $dto->history,
+                    'screen' => $dto->screen,
+                ], static fn (mixed $value): bool => $value !== null));
         } catch (ConnectionException $e) {
-            $this->meter->failed($usage);
+            $this->meter->lost($usage, $e->getMessage());
             Log::warning('copilot: service unreachable', ['error' => $e->getMessage()]);
             throw CopilotUnavailableException::unavailable();
         }
 
         $answer = $response->json('answer');
         if (! $response->successful() || ! is_string($answer)) {
-            $this->meter->failed($usage);
+            $this->meter->refused($usage, $response->status());
             Log::warning('copilot: bad response', ['status' => $response->status()]);
-            throw CopilotUnavailableException::unavailable();
+            throw CopilotUnavailableException::fromError($response->json('error'));
         }
 
         $this->meter->done($usage, (array) $response->json());
@@ -86,8 +94,17 @@ final class AskCopilotAction
             }
         }
 
+        // Screens the answer named: a route name and its label. The screen shows only those the user may open.
+        $links = [];
+        foreach (array_slice((array) $response->json('links', []), 0, 2) as $link) {
+            if (is_array($link) && is_string($link['label'] ?? null) && preg_match('/^[a-z_.-]{1,60}$/D', (string) ($link['route'] ?? '')) === 1) {
+                $links[] = ['route' => $link['route'], 'label' => mb_substr($link['label'], 0, 60)];
+            }
+        }
+
         $duration = $response->json('duration_ms');
         $model = $response->json('model');
+        $context = $response->json('context');
 
         return [
             'answer' => $answer,
@@ -95,6 +112,9 @@ final class AskCopilotAction
             'suggestions' => $suggestions,
             'duration_ms' => is_int($duration) ? $duration : null,
             'model' => is_string($model) ? $model : null,
+            'context' => is_array($context) && is_string($context['answer'] ?? null) ? $context : null,
+            'drafts' => CopilotDraftDTO::listFromService($response->json('drafts'), $dto->drafts),
+            'links' => $links,
         ];
     }
 }

@@ -1,12 +1,20 @@
-# Sales Returns & Refund Rules
+# Returns
 
-The system protects inventory and treasury integrity by linking every sales return to its original invoice.
+Take goods back from a customer, from the returns screen or from the till.
 
-## 1. Mandatory Original Invoice Link
-- **No unlinked returns**: Every return must reference an original sales invoice so items are refunded at their actual selling price and discount.
-- The system prevents returning a quantity greater than the remaining returnable quantity on the original invoice.
+## 1. Record a sales return
+@screen returns.create | New return
+- From **Returns Register** open the **New return** screen.
+- Search by the original invoice number and set the returned quantity of each item. It cannot be more than what is left on the invoice.
+- Choose the **Refund method**: **Cash refund (from the drawer)** or **Credit to customer balance**.
+- Press **Confirm & Save Return**. The goods go back to the branch stock.
 
-## 2. Recording a Return
-- Open **Returns Register** and click **New Return**, or use **Quick Return** from the Recent Sales drawer in the POS.
-- Search by the original invoice number, enter the returned quantities for each line, and provide a return reason.
-- Upon saving, the system restores stock to the branch warehouse and adjusts the treasury or customer credit balance inside a database transaction.
+## 2. Quick return from the till
+@screen pos.index | Quick POS
+- In the POS press **Recent sales** (F8).
+- Next to the invoice press **Return**, set the quantities, then **Confirm return**.
+
+## 3. Return without an invoice
+@screen returns.create | New return
+- A return normally belongs to its invoice.
+- Only users with the permission for it see **Return without a source document** on the **New return** screen.

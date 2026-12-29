@@ -49,9 +49,9 @@
         </span>
       </template>
 
-      <template #cell-avg_daily_consumption="{ row }">
+      <template #cell-daily_consumption="{ row }">
         <span class="font-mono text-slate-500 dark:text-slate-400">
-          {{ row.avg_daily_consumption || '0.00' }} {{ $t('purchases.per_day') }}
+          {{ row.daily_consumption || '0.00' }} {{ $t('purchases.per_day') }}
         </span>
       </template>
 
@@ -65,9 +65,9 @@
         </span>
       </template>
 
-      <template #cell-suggested_reorder_qty="{ row }">
+      <template #cell-suggested_quantity="{ row }">
         <span class="font-mono font-black text-theme-primary text-sm">
-          {{ row.suggested_reorder_qty }} {{ row.unit }}
+          {{ row.suggested_quantity }} {{ row.unit }}
         </span>
       </template>
 
@@ -111,9 +111,9 @@ const columns = computed(() => [
   { key: 'checkbox', label: '' },
   { key: 'name', label: t('purchases.item_and_code') },
   { key: 'current_stock', label: t('inventory.current_stock') },
-  { key: 'avg_daily_consumption', label: t('purchases.daily_usage') },
+  { key: 'daily_consumption', label: t('purchases.daily_usage') },
   { key: 'days_remaining', label: t('purchases.stock_lasts_for') },
-  { key: 'suggested_reorder_qty', label: t('purchases.suggested_qty') },
+  { key: 'suggested_quantity', label: t('purchases.suggested_qty') },
   { key: 'estimated_cost', label: t('purchases.estimated_cost') },
   { key: 'urgency', label: t('purchases.risk_level') },
 ]);

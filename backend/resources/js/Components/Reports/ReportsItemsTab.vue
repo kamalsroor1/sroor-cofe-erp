@@ -35,9 +35,9 @@
               <th class="p-3 text-start font-bold">{{ $t('inventory.category') }}</th>
               <th class="p-3 text-end font-bold">{{ $t('reports.sold_quantity') }}</th>
               <th class="p-3 text-end font-bold">{{ $t('reports.net_sales_label') }}</th>
-              <th class="p-3 text-end font-bold">{{ $t('reports.total_cogs_label') }}</th>
-              <th class="p-3 text-end font-bold">{{ $t('reports.gross_profit_label') }}</th>
-              <th class="p-3 text-end font-bold">{{ $t('dashboard.profit_margin_pct') }}</th>
+              <th v-if="showCost" class="p-3 text-end font-bold">{{ $t('reports.total_cogs_label') }}</th>
+              <th v-if="showCost" class="p-3 text-end font-bold">{{ $t('reports.gross_profit_label') }}</th>
+              <th v-if="showCost" class="p-3 text-end font-bold">{{ $t('dashboard.profit_margin_pct') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-200 dark:divide-slate-800/50 font-sans">
@@ -62,11 +62,13 @@
                   :detail="moneyDetail(it.gross_revenue, it.returned_value)"
                 />
               </td>
-              <td class="p-3 text-end font-mono text-rose-500 dark:text-rose-400">{{ formatMoney(it.total_cogs) }}</td>
-              <td class="p-3 text-end font-mono font-black text-emerald-500 dark:text-emerald-400">
+              <td v-if="showCost" class="p-3 text-end font-mono text-rose-500 dark:text-rose-400">
+                {{ formatMoney(it.total_cogs) }}
+              </td>
+              <td v-if="showCost" class="p-3 text-end font-mono font-black text-emerald-500 dark:text-emerald-400">
                 {{ formatMoney(it.profit) }}
               </td>
-              <td class="p-3 text-end font-mono font-bold text-theme-primary">{{ it.margin }}%</td>
+              <td v-if="showCost" class="p-3 text-end font-mono font-bold text-theme-primary">{{ it.margin }}%</td>
             </tr>
           </tbody>
           <tfoot v-if="totals">
@@ -88,13 +90,13 @@
                   :detail="moneyDetail(totals.gross_revenue, totals.returned_value)"
                 />
               </td>
-              <td class="p-3 text-end font-mono text-rose-500 dark:text-rose-400">
+              <td v-if="showCost" class="p-3 text-end font-mono text-rose-500 dark:text-rose-400">
                 {{ formatMoney(totals.total_cogs) }}
               </td>
-              <td class="p-3 text-end font-mono text-emerald-500 dark:text-emerald-400">
+              <td v-if="showCost" class="p-3 text-end font-mono text-emerald-500 dark:text-emerald-400">
                 {{ formatMoney(totals.profit) }}
               </td>
-              <td class="p-3 text-end font-mono text-theme-primary">{{ totals.margin }}%</td>
+              <td v-if="showCost" class="p-3 text-end font-mono text-theme-primary">{{ totals.margin }}%</td>
             </tr>
           </tfoot>
         </table>
@@ -120,7 +122,9 @@
                 :detail="qtyDetail(it.returned_qty, it.unit)"
                 value-class="text-xs font-mono font-bold text-cyan-500"
               />
-              <span class="text-sm font-black font-mono text-emerald-500 block">+{{ formatMoney(it.profit) }}</span>
+              <span v-if="showCost" class="text-sm font-black font-mono text-emerald-500 block"
+                >+{{ formatMoney(it.profit) }}</span
+              >
             </div>
           </div>
           <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
@@ -132,7 +136,7 @@
                 :detail="moneyDetail(it.gross_revenue, it.returned_value)"
               />
             </span>
-            <span class="font-mono font-bold text-theme-primary"
+            <span v-if="showCost" class="font-mono font-bold text-theme-primary"
               >{{ $t('dashboard.profit_margin_pct') }}: {{ it.margin }}%</span
             >
           </div>
@@ -147,7 +151,7 @@
             <span class="text-slate-500">{{ $t('reports.net_sales_label') }}</span>
             <span class="font-mono font-bold">{{ formatMoney(totals.total_revenue) }}</span>
           </div>
-          <div class="flex items-center justify-between">
+          <div v-if="showCost" class="flex items-center justify-between">
             <span class="text-slate-500">{{ $t('reports.gross_profit_label') }}</span>
             <span class="font-mono font-black text-emerald-500">{{ formatMoney(totals.profit) }}</span>
           </div>
@@ -167,6 +171,7 @@
 </template>
 
 <script setup>
+import { computed } from 'vue';
 import TableSkeleton from '../Common/Skeletons/TableSkeleton.vue';
 import EmptyState from '../Common/EmptyState.vue';
 import ErrorState from '../Common/ErrorState.vue';
@@ -178,7 +183,7 @@ import { useReturnsDisplay } from '../../Composables/useReturnsDisplay';
 const { formatMoney, formatQty } = useFormatters();
 const { moneyDetail, qtyDetail } = useReturnsDisplay();
 
-defineProps({
+const props = defineProps({
   itemProfits: { type: Array, default: () => [] },
   totals: { type: Object, default: null },
   meta: { type: Object, default: () => ({}) },
@@ -187,6 +192,9 @@ defineProps({
   error: { type: Boolean, default: false },
   errorMessage: { type: String, default: '' },
 });
+
+// The API leaves the cost and profit keys out for a user without items.view_cost.
+const showCost = computed(() => props.itemProfits.some((row) => row.profit !== undefined));
 
 defineEmits(['page-change', 'retry']);
 </script>
