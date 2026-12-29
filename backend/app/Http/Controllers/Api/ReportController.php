@@ -16,6 +16,7 @@ use App\DTOs\Reports\ReportFilterDTO;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\FilterReportRequest;
 use App\Http\Requests\StockDriftReportRequest;
+use App\Http\Requests\TopItemsReportRequest;
 use App\Http\Resources\ItemResource;
 use App\Models\Item;
 use App\Models\StockMovement;
@@ -246,15 +247,20 @@ final class ReportController extends Controller
     /**
      * Top Selling & Most Profitable Coffee Items
      */
-    public function topItems(FilterReportRequest $request, ActiveStore $activeStore): JsonResponse
+    public function topItems(TopItemsReportRequest $request, ActiveStore $activeStore): JsonResponse
     {
         // BUG-01 review: validated like every other report (an unparseable date is a 422, not a
         // 500); FilterReportRequest::authorize() is the same admin-or-reports.view check.
         $dto = $this->buildDTO($request, $activeStore);
-        $items = $this->getItemsProfitabilityReportAction->execute($dto, 1, self::TOP_ITEMS_LIMIT);
+        $sortBy = (string) ($request->validated('sort_by') ?? 'revenue');
+        if ($sortBy === 'profit' && ! ProfitVisibility::allows()) {
+            $sortBy = 'revenue'; // the order alone would reveal per-item profit
+        }
+        $items = $this->getItemsProfitabilityReportAction->execute($dto, 1, self::TOP_ITEMS_LIMIT, $sortBy);
 
         return response()->json([
             'success' => true,
+            'ranked_by' => $sortBy,
             'top_items' => ProfitVisibility::itemRows($items['rows']),
         ], 200);
     }

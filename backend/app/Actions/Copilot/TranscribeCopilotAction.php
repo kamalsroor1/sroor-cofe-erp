@@ -6,6 +6,8 @@ namespace App\Actions\Copilot;
 
 use App\DTOs\Copilot\TranscribeCopilotDTO;
 use App\Exceptions\CopilotUnavailableException;
+use App\Models\CopilotUsage;
+use App\Services\Copilot\CopilotUsageMeter;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -16,6 +18,8 @@ use Illuminate\Support\Facades\Log;
  */
 final class TranscribeCopilotAction
 {
+    public function __construct(private readonly CopilotUsageMeter $meter) {}
+
     /**
      * @return array{text: string, duration_ms: int|null}
      */
@@ -27,25 +31,30 @@ final class TranscribeCopilotAction
             throw CopilotUnavailableException::unavailable();
         }
 
+        $usage = $this->meter->start(CopilotUsage::KIND_TRANSCRIBE, $dto->userId);
+
         try {
             $response = Http::timeout((int) config('services.copilot.timeout', 60))
                 ->acceptJson()
-                ->withHeaders(['X-Copilot-Key' => $key])
+                ->withHeaders(['X-Copilot-Key' => $key, 'X-Tenant' => $dto->tenantId])
                 ->post(rtrim($url, '/').'/transcribe', [
                     'audio' => base64_encode($dto->audio),
                     'mime_type' => $dto->mimeType,
                 ]);
         } catch (ConnectionException $e) {
+            $this->meter->failed($usage);
             Log::warning('copilot: transcribe unreachable', ['error' => $e->getMessage()]);
             throw CopilotUnavailableException::unavailable();
         }
 
         $text = $response->json('text');
         if (! $response->successful() || ! is_string($text)) {
+            $this->meter->failed($usage);
             Log::warning('copilot: transcribe bad response', ['status' => $response->status()]);
             throw CopilotUnavailableException::unavailable();
         }
 
+        $this->meter->done($usage, (array) $response->json());
         $duration = $response->json('duration_ms');
 
         return [

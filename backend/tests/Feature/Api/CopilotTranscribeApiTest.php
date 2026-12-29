@@ -55,9 +55,20 @@ final class CopilotTranscribeApiTest extends TenantTestCase
 
         Http::assertSent(fn (HttpRequest $r): bool => $r->url() === self::URL.'/transcribe'
             && $r->hasHeader('X-Copilot-Key', self::KEY)
+            && $r->hasHeader('X-Tenant', (string) $this->tenant->getTenantKey())
             && ! $r->hasHeader('X-Erp-Token')
             && $r['mime_type'] === 'audio/webm'
             && base64_decode((string) $r['audio'], true) === $file->getContent());
+    }
+
+    public function test_voice_has_its_own_monthly_cap(): void
+    {
+        config(['services.copilot.monthly_questions' => 1]);
+        $this->fakeCopilot();
+        $headers = $this->tenantHeaders($this->tenant);
+
+        $this->post('/api/v1/copilot/transcribe', ['audio' => $this->webm()], $headers)->assertOk();
+        $this->post('/api/v1/copilot/transcribe', ['audio' => $this->webm()], $headers)->assertStatus(429);
     }
 
     public function test_a_reports_viewer_may_use_voice(): void

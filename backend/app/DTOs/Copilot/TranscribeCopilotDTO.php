@@ -19,12 +19,14 @@ final readonly class TranscribeCopilotDTO
     public function __construct(
         public string $audio,
         public string $mimeType,
+        public string $tenantId,
+        public ?int $userId = null,
     ) {}
 
-    public static function fromUpload(string $contents, string $sniffedMimeType): self
+    public static function fromUpload(string $contents, string $sniffedMimeType, string $tenantId, ?int $userId = null): self
     {
         $type = strtolower(trim(explode(';', $sniffedMimeType)[0]));
 
-        return new self(audio: $contents, mimeType: self::AUDIO_TYPES[$type] ?? $type);
+        return new self(audio: $contents, mimeType: self::AUDIO_TYPES[$type] ?? $type, tenantId: $tenantId, userId: $userId);
     }
 }

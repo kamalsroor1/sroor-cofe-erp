@@ -495,4 +495,11 @@ return [
         'failed_row' => 'Tenant :tenant_id failed (see the log).',
         'summary' => 'Dormant free shops: :checked checked, :reminded reminded, :archived archived, :postponed postponed, :skipped skipped, :failed failed.',
     ],
+
+    // ERP Copilot: copilot:ensure-role.
+    'copilot_role' => [
+        'description' => 'Creates (or resets) the read-only ai_agent copilot role in one shop.',
+        'tenant_not_found' => 'Tenant :tenant not found.',
+        'done' => 'Role :role is ready: :permissions',
+    ],
 ];

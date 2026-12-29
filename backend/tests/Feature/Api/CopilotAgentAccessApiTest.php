@@ -4,27 +4,22 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Actions\Copilot\EnsureCopilotAgentRoleAction;
 use App\Models\Store;
 use App\Models\Tenant;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
-use Spatie\Permission\PermissionRegistrar;
 use Tests\TenantTestCase;
 
 /**
  * ERP Copilot (external AI agent, separate repo): it reads the ERP through the REST API as a
- * dedicated user holding a custom role with exactly the permissions below. No product role is
- * added; the shop owner creates the custom role from the roles screen. This test locks the
+ * dedicated user holding a custom role with exactly the permissions below. The role comes
+ * from `copilot:ensure-role`. This test locks the
  * contract the copilot relies on: every endpoint its MCP tools call answers 200, every write
  * is refused, and the token never reaches another tenant or an unassigned branch.
  */
 final class CopilotAgentAccessApiTest extends TenantTestCase
 {
-    /** @var list<string> */
-    private const AGENT_PERMISSIONS = ['reports.view', 'items.view', 'items.view_cost'];
-
-    private const AGENT_ROLE = 'ai_agent';
-
     /** The GET endpoints behind the copilot's MCP tools (erp-copilot packages/mcp-server/src/tools.ts). */
     private const READ_ENDPOINTS = [
         '/api/v1/reports/summary?period=this_month',
@@ -33,6 +28,8 @@ final class CopilotAgentAccessApiTest extends TenantTestCase
         '/api/v1/reports/customer-aging?period=this_month',
         '/api/v1/reports/customers?period=this_month',
         '/api/v1/copilot/analytics/sales?period=this_month&metrics=quantity&group_by=customer',
+        '/api/v1/copilot/balances?party=customers&direction=they_owe_us',
+        '/api/v1/copilot/balances?party=suppliers&direction=we_owe_them',
         '/api/v1/items/low-stock',
         '/api/v1/items?search=a&stock_status=all&per_page=10',
     ];
@@ -95,13 +92,26 @@ final class CopilotAgentAccessApiTest extends TenantTestCase
             ->assertForbidden();
     }
 
+    public function test_command_creates_the_role_and_resets_extra_permissions(): void
+    {
+        $tenant = $this->createTenant();
+        $id = (string) $tenant->getTenantKey();
+        $permissions = fn (): array => $this->inTenant($tenant, fn (): array => Role::findByName('ai_agent', 'web')->permissions()->pluck('name')->sort()->values()->all());
+
+        $this->artisan('copilot:ensure-role', ['tenant' => $id])->assertSuccessful();
+        $this->assertSame(['items.view', 'items.view_cost', 'reports.view'], $permissions());
+
+        $this->inTenant($tenant, fn () => Role::findByName('ai_agent', 'web')->givePermissionTo('items.create'));
+        $this->artisan('copilot:ensure-role', ['tenant' => $id])->assertSuccessful();
+        $this->assertSame(['items.view', 'items.view_cost', 'reports.view'], $permissions());
+
+        $this->artisan('copilot:ensure-role', ['tenant' => 'no-such-shop'])->assertFailed();
+    }
+
     private function createAgent(Tenant $tenant): User
     {
-        $this->inTenant($tenant, function (): void {
-            Role::findOrCreate(self::AGENT_ROLE, 'web')->syncPermissions(self::AGENT_PERMISSIONS);
-            app(PermissionRegistrar::class)->forgetCachedPermissions();
-        });
+        $this->inTenant($tenant, fn () => app(EnsureCopilotAgentRoleAction::class)->execute());
 
-        return $this->createTenantUser($tenant, self::AGENT_ROLE);
+        return $this->createTenantUser($tenant, EnsureCopilotAgentRoleAction::ROLE);
     }
 }

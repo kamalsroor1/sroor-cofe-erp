@@ -280,6 +280,7 @@ Route::prefix('v1')->middleware([ThrottleTenantMisses::class, ResolveApiTenancy:
         // ERP Copilot (experimental, local): AskCopilotRequest checks reports.view.
         Route::post('/copilot/ask', [CopilotController::class, 'ask'])->name('api.copilot.ask')->middleware('throttle:20,1');
         Route::post('/copilot/transcribe', [CopilotController::class, 'transcribe'])->name('api.copilot.transcribe')->middleware('throttle:20,1');
+        Route::get('/copilot/balances', [CopilotController::class, 'balances'])->name('api.copilot.balances')->middleware(['store.active', 'feature:reports.basic', 'throttle:60,1']);
         Route::get('/copilot/analytics/sales', [CopilotController::class, 'salesAnalytics'])->name('api.copilot.analytics.sales')->middleware(['store.active', 'feature:reports.basic', 'throttle:60,1']);
         Route::get('/reports/stock-drift', [ReportController::class, 'stockDrift'])->name('api.reports.stock_drift')->middleware('store.active')->middleware('feature:reports.basic');
         Route::get('/reports/items/{id}/card', [ReportController::class, 'itemCard'])->name('api.reports.item_card')->middleware('store.active')->middleware('feature:reports.basic');

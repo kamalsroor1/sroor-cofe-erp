@@ -49,6 +49,8 @@ final class IndexEndpointsSmokeTest extends TenantTestCase
         'billing/subscription' => [],
         'branding' => [],
         'categories' => [],
+        'copilot/analytics/sales' => ['metrics' => 'quantity,revenue', 'group_by' => 'item'],
+        'copilot/balances' => ['party' => 'customers', 'direction' => 'they_owe_us'],
         'customers' => [],
         'daily-journal' => [],
         'dashboard' => [],

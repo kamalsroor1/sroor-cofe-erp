@@ -15,6 +15,7 @@ final readonly class AskCopilotDTO
         public string $erpToken,
         public string $tenantId,
         public ?string $storeId,
+        public ?int $userId = null,
     ) {}
 
     /** @param array<string, mixed> $data */
@@ -27,16 +28,18 @@ final readonly class AskCopilotDTO
             erpToken: (string) $data['erp_token'],
             tenantId: (string) $data['tenant_id'],
             storeId: $storeId,
+            userId: isset($data['user_id']) ? (int) $data['user_id'] : null,
         );
     }
 
-    /** @return array<string, string|null> */
+    /** @return array<string, string|int|null> */
     public function toArray(): array
     {
         return [
             'question' => $this->question,
             'tenant_id' => $this->tenantId,
             'store_id' => $this->storeId,
+            'user_id' => $this->userId,
         ];
     }
 }

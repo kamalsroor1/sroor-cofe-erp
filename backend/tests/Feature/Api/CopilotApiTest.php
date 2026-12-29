@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api;
 
+use App\Models\CopilotUsage;
 use App\Models\Tenant;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
@@ -37,6 +38,9 @@ final class CopilotApiTest extends TenantTestCase
             'suggestions' => ['وفي الشهر اللي فات؟', ['not' => 'a string'], str_repeat('x', 121), 'مين أكتر عميل؟', 'المبيعات حسب القسم؟', 'رابع'],
             'steps' => 2,
             'duration_ms' => 1200,
+            'input_tokens' => 5200,
+            'output_tokens' => 140,
+            'unverified_figures' => ['9,999'],
             'model' => 'google/test',
         ], $status)]);
     }
@@ -61,6 +65,9 @@ final class CopilotApiTest extends TenantTestCase
             && $r->hasHeader('X-Erp-Token', $token)
             && $r->hasHeader('X-Tenant', (string) $this->tenant->getTenantKey())
             && $r->hasHeader('X-Store-Id', $headers['X-Store-Id'])
+            && $r->hasHeader('X-Shop-Timezone', 'Africa/Cairo')
+            && $r->hasHeader('X-Shop-Currency')
+            && $r->hasHeader('X-Hide-Names', '1')
             && $r['question'] === 'المبيعات الشهر ده؟');
     }
 
@@ -71,6 +78,65 @@ final class CopilotApiTest extends TenantTestCase
 
         $this->postJson('/api/v1/copilot/ask', ['question' => 'كام فاتورة؟'], $this->tenantHeaders($this->tenant, $viewer))
             ->assertOk();
+    }
+
+    public function test_usage_is_recorded_without_the_question(): void
+    {
+        $this->fakeCopilot();
+        $this->postJson('/api/v1/copilot/ask', ['question' => 'سؤال سري'], $this->tenantHeaders($this->tenant))->assertOk();
+
+        $rows = $this->inTenant($this->tenant, fn (): array => CopilotUsage::query()->get()->toArray());
+        $this->assertCount(1, $rows);
+        $this->assertSame(['ask', 'done', 5200, 140, 1, 'google/test'], [
+            $rows[0]['kind'], $rows[0]['status'], $rows[0]['input_tokens'], $rows[0]['output_tokens'], $rows[0]['unverified_figures'], $rows[0]['model'],
+        ]);
+        $this->assertNotNull($rows[0]['user_id']);
+        $this->assertStringNotContainsString('سري', (string) json_encode($rows, JSON_UNESCAPED_UNICODE));
+    }
+
+    public function test_monthly_cap_stops_the_shop_until_next_month_and_only_that_shop(): void
+    {
+        config(['services.copilot.monthly_questions' => 2]);
+        $this->travelTo('2026-12-15 12:00:00');
+        $this->fakeCopilot();
+        $ask = fn (Tenant $tenant) => $this->postJson('/api/v1/copilot/ask', ['question' => 'x'], $this->tenantHeaders($tenant));
+
+        $ask($this->tenant)->assertOk();
+        $ask($this->tenant)->assertOk();
+        $ask($this->tenant)->assertStatus(429)->assertJsonPath('message', __('copilot.monthly_limit', ['limit' => 2]));
+        Http::assertSentCount(2);
+
+        $ask($this->createTenant())->assertOk();
+
+        $this->travelTo('2027-01-01 12:00:00');
+        $ask($this->tenant)->assertOk();
+    }
+
+    public function test_a_failed_question_does_not_count(): void
+    {
+        config(['services.copilot.monthly_questions' => 1]);
+        Http::fakeSequence()->push([], 502)->push(['answer' => 'تمام']);
+        $headers = $this->tenantHeaders($this->tenant);
+
+        $this->postJson('/api/v1/copilot/ask', ['question' => 'x'], $headers)->assertStatus(503);
+        $this->postJson('/api/v1/copilot/ask', ['question' => 'x'], $headers)->assertOk();
+    }
+
+    public function test_failures_cannot_go_on_for_ever_and_a_dead_question_frees_its_place(): void
+    {
+        config(['services.copilot.monthly_questions' => 1]);
+        $this->travelTo('2026-12-15 12:00:00');
+        $this->fakeCopilot(502);
+        $headers = $this->tenantHeaders($this->tenant);
+        $ask = fn () => $this->postJson('/api/v1/copilot/ask', ['question' => 'x'], $headers);
+
+        $this->inTenant($this->tenant, fn () => CopilotUsage::query()->create(['month' => '2026-12', 'kind' => 'ask', 'status' => 'pending']));
+        $ask()->assertStatus(429);
+
+        $this->travelTo('2026-12-15 12:06:00');
+        $ask()->assertStatus(503);
+        $ask()->assertStatus(429);
+        Http::assertSentCount(1);
     }
 
     public function test_question_is_validated(): void

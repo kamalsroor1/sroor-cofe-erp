@@ -495,4 +495,11 @@ return [
         'failed_row' => 'المحل :tenant_id فشل (راجع السجل).',
         'summary' => 'المحلات المجانية الخاملة: اتفحص :checked، اتبعت تذكير :reminded، اتأرشف :archived، اتأجل :postponed، اتخطى :skipped، فشل :failed.',
     ],
+
+    // ERP Copilot: copilot:ensure-role.
+    'copilot_role' => [
+        'description' => 'بيعمل (أو يظبط) صلاحية المساعد ai_agent للقراءة بس في محل واحد.',
+        'tenant_not_found' => 'المحل :tenant مش موجود.',
+        'done' => 'الصلاحية :role جاهزة: :permissions',
+    ],
 ];

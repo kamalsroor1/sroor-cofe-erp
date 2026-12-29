@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
 
 final class GetItemsProfitabilityReportAction
 {
+    /** Ranking => the net figure it orders by (over EVERY item of the period, before paging). */
+    public const SORTS = ['revenue' => 'total_revenue', 'quantity' => 'total_qty', 'profit' => 'profit'];
+
     public function __construct(
         private readonly SalesReturnAggregates $salesReturns,
         private readonly InvoiceAggregates $invoices,
@@ -27,21 +30,23 @@ final class GetItemsProfitabilityReportAction
      *
      * PERF-01: ONE statement (the period's invoice lines grouped per item UNION ALL the per-item
      * returns, summed per item) yields at most one light row of 7 numbers per item; nothing is loaded
-     * as a model. The rows are ordered by net revenue (highest first, then item id) and paged
+     * as a model. The rows are ordered by $sortBy (net revenue by default; highest first, then item id) and paged
      * here; `totals` is the exact bcmath sum of EVERY row, so it never depends on the page.
      * Only the page's items are read for their names. `sold_by_item` (gross sold quantity and
      * revenue of every item sold) lets the ABC analysis of the same period skip its own scan.
      *
+     * @param  key-of<self::SORTS>  $sortBy
      * @return array{rows: list<array<string, mixed>>, total: int, totals: array<string, mixed>, sold_by_item: array<int, array{quantity: string, revenue: string}>}
      */
-    public function execute(ReportFilterDTO $dto, int $page = 1, int $perPage = 100): array
+    public function execute(ReportFilterDTO $dto, int $page = 1, int $perPage = 100, string $sortBy = 'revenue'): array
     {
         $rows = [];
         foreach ($this->groupedRows($dto)->cursor() as $row) {
             $rows[] = $this->figures($row);
         }
 
-        usort($rows, fn (array $a, array $b): int => bccomp($b['total_revenue'], $a['total_revenue'], 3) ?: $a['item_id'] <=> $b['item_id']);
+        $field = self::SORTS[$sortBy];
+        usort($rows, fn (array $a, array $b): int => bccomp($b[$field], $a[$field], 3) ?: $a['item_id'] <=> $b['item_id']);
 
         $totals = $this->totals($rows);
 

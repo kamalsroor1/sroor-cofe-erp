@@ -40,6 +40,10 @@ return [
         'url' => env('COPILOT_URL'),
         'key' => env('COPILOT_KEY'),
         'timeout' => (int) env('COPILOT_TIMEOUT', 60),
+        // Questions per shop per business month; 0 = no cap.
+        'monthly_questions' => (int) env('COPILOT_MONTHLY_QUESTIONS', 500),
+        // Send customers, suppliers and staff to the AI model as aliases (CUSTOMER_12).
+        'hide_names' => (bool) env('COPILOT_HIDE_NAMES', true),
     ],
 
     'telegram' => [

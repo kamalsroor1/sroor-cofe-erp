@@ -11,6 +11,7 @@ return [
     'send' => 'Ask',
     'thinking' => 'Checking the shop data…',
     'unavailable' => 'The assistant is not available right now. Please try again later.',
+    'monthly_limit' => 'This shop has used its :limit questions for this month. They renew at the start of next month.',
     'error' => 'Something went wrong. Please try again.',
     'question_required' => 'Type a question first.',
     'used_data' => 'Data used: :tools',
@@ -42,6 +43,7 @@ return [
         'analyze_sales' => 'Sales analysis',
         'erp_get' => 'Ibraa reports and lists',
         'get_customer_aging' => 'Customer debt aging',
+        'get_balances' => 'Who owes whom',
     ],
     'analytics' => [
         'invalid_metrics' => 'Unknown metrics, or more than 4.',

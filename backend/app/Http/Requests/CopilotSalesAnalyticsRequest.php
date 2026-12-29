@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Requests;
 
+use App\Services\Entitlements\PlanEnforcer;
 use App\Support\Copilot\SalesAnalyticsFields;
+use App\Support\ProfitVisibility;
 use Illuminate\Validation\Validator;
 
 /**
@@ -61,6 +63,22 @@ final class CopilotSalesAnalyticsRequest extends FilterReportRequest
                 }
             },
         ];
+    }
+
+    /**
+     * The analytics answer must not reveal what the reports hide (ProfitVisibility): without
+     * reports.advanced a shop gets the period's gross profit only, never cost, and never profit per
+     * item, category, customer, cashier or branch.
+     */
+    protected function passedValidation(): void
+    {
+        $metrics = $this->listOf('metrics', 'quantity');
+        $detailed = array_diff($this->listOf('group_by', ''), ['day', 'month', 'weekday']) !== []
+            || $this->anyFilled(['customer_id', 'item_id', 'category_id', 'cashier_id', 'payment_method']);
+
+        if (in_array('cost', $metrics, true) || ($detailed && in_array('gross_profit', $metrics, true))) {
+            app(PlanEnforcer::class)->assertFeature(ProfitVisibility::FEATURE);
+        }
     }
 
     /** @return list<string> */

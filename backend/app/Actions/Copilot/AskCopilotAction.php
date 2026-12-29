@@ -6,6 +6,9 @@ namespace App\Actions\Copilot;
 
 use App\DTOs\Copilot\AskCopilotDTO;
 use App\Exceptions\CopilotUnavailableException;
+use App\Models\CopilotUsage;
+use App\Services\Copilot\CopilotUsageMeter;
+use App\Services\Settings\TenantSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -17,6 +20,11 @@ use Illuminate\Support\Facades\Log;
  */
 final class AskCopilotAction
 {
+    public function __construct(
+        private readonly CopilotUsageMeter $meter,
+        private readonly TenantSettings $settings,
+    ) {}
+
     /**
      * @return array{answer: string, tool_calls: list<array{name: string}>, suggestions: list<string>, duration_ms: int|null, model: string|null}
      */
@@ -32,10 +40,16 @@ final class AskCopilotAction
             'X-Copilot-Key' => $key,
             'X-Erp-Token' => $dto->erpToken,
             'X-Tenant' => $dto->tenantId,
+            'X-Shop-Timezone' => $this->settings->timezone(),
+            // Headers are Latin-1: the label may be Arabic.
+            'X-Shop-Currency' => rawurlencode($this->settings->currencyLabel()),
+            'X-Hide-Names' => config('services.copilot.hide_names', true) ? '1' : '0',
         ];
         if ($dto->storeId !== null) {
             $headers['X-Store-Id'] = $dto->storeId;
         }
+
+        $usage = $this->meter->start(CopilotUsage::KIND_ASK, $dto->userId);
 
         try {
             $response = Http::timeout((int) config('services.copilot.timeout', 60))
@@ -43,15 +57,19 @@ final class AskCopilotAction
                 ->withHeaders($headers)
                 ->post(rtrim($url, '/').'/ask', ['question' => $dto->question]);
         } catch (ConnectionException $e) {
+            $this->meter->failed($usage);
             Log::warning('copilot: service unreachable', ['error' => $e->getMessage()]);
             throw CopilotUnavailableException::unavailable();
         }
 
         $answer = $response->json('answer');
         if (! $response->successful() || ! is_string($answer)) {
+            $this->meter->failed($usage);
             Log::warning('copilot: bad response', ['status' => $response->status()]);
             throw CopilotUnavailableException::unavailable();
         }
+
+        $this->meter->done($usage, (array) $response->json());
 
         $toolCalls = [];
         foreach ((array) $response->json('tool_calls', []) as $call) {

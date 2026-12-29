@@ -239,6 +239,22 @@ final class ActiveStore
     }
 
     /**
+     * The only stores the user may read, or null when they may read every store.
+     *
+     * @return list<int>|null
+     */
+    public static function readableIds(User $user): ?array
+    {
+        if (self::canViewAll($user)) {
+            return null;
+        }
+
+        $ids = $user->stores()->pluck('stores.id')->push($user->default_store_id)->filter();
+
+        return array_values($ids->map(static fn (mixed $id): int => (int) $id)->unique()->all());
+    }
+
+    /**
      * The store a request without `X-Store-Id` falls back to: the user's default store, then the
      * first assigned store, then (only for users allowed to see every store) the main store.
      * Inactive stores are skipped. Null when the user has no usable store at all.
