@@ -93,6 +93,7 @@
       :show="showAdjustModal"
       :target-item="targetItem"
       :adjust-form="adjustForm"
+      :stores="adjustStores"
       @update:adjust-form="Object.assign(adjustForm, $event)"
       :is-submitting="isSubmitting"
       @close="showAdjustModal = false"
@@ -126,6 +127,7 @@ import ItemFormModal from '../../Components/Items/ItemFormModal.vue';
 import ItemStockAdjustModal from '../../Components/Items/ItemStockAdjustModal.vue';
 import ItemsSelectionBar from '../../Components/Items/Labels/ItemsSelectionBar.vue';
 import ItemLabelsModal from '../../Components/Items/Labels/ItemLabelsModal.vue';
+import { adjustableStores, defaultAdjustStore } from '../../helpers/stockAdjust';
 import { useItemLabelSelection } from '../../Composables/useItemLabelSelection';
 import api from '../../Services/api';
 import Swal from 'sweetalert2';
@@ -180,7 +182,9 @@ const form = reactive({
 
 const showAdjustModal = ref(false);
 const targetItem = ref(null);
+const adjustStores = computed(() => adjustableStores(authStore.stores, authStore.currentStore));
 const adjustForm = reactive({
+  store_id: null,
   movement_type: 'stock_adjustment_in',
   quantity: 0,
   notes: '',
@@ -294,6 +298,7 @@ const saveItem = async () => {
 
 const openAdjustModal = (item) => {
   targetItem.value = item;
+  adjustForm.store_id = defaultAdjustStore(adjustStores.value, authStore.currentStore);
   adjustForm.movement_type = 'stock_adjustment_in';
   adjustForm.quantity = '';
   adjustForm.notes = trans('inventory.movement_adjustment');
@@ -301,6 +306,11 @@ const openAdjustModal = (item) => {
 };
 
 const saveAdjustment = async () => {
+  // Never guess a branch: the adjustment changes real stock.
+  if (!adjustForm.store_id) {
+    Swal.fire({ icon: 'warning', title: trans('common.warning'), text: trans('inventory.adjust_store_required') });
+    return;
+  }
   if (!adjustForm.quantity || parseFloat(adjustForm.quantity) <= 0) {
     Swal.fire({
       icon: 'warning',
@@ -312,10 +322,7 @@ const saveAdjustment = async () => {
 
   isSubmitting.value = true;
   try {
-    await api.post(`/items/${targetItem.value.id}/adjust-stock`, {
-      ...adjustForm,
-      store_id: targetItem.value.store_stocks?.[0]?.store_id || 1,
-    });
+    await api.post(`/items/${targetItem.value.id}/adjust-stock`, { ...adjustForm });
     Swal.fire({
       icon: 'success',
       title: trans('common.success'),

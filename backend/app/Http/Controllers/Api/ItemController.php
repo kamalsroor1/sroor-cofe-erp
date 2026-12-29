@@ -29,6 +29,7 @@ use App\Support\CostVisibility;
 use App\Support\ItemCostFields;
 use App\Support\Money\Decimal;
 use Closure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -148,7 +149,7 @@ final class ItemController extends Controller
     public function store(StoreItemRequest $request): JsonResponse
     {
         $dto = ItemDTO::fromArray($request->validated());
-        $item = $this->createItemAction->execute($dto);
+        $item = $this->createItemAction->execute($dto)->load($this->readableStoreStocks($request->user()));
 
         return response()->json([
             'success' => true,
@@ -183,7 +184,8 @@ final class ItemController extends Controller
     {
         $item = Item::findOrFail($id);
         $dto = ItemDTO::fromArray($request->validated());
-        $updated = $this->updateItemAction->execute($item, $dto);
+        // SEC-1 (M3): the action reloads every branch; the response keeps the readable ones.
+        $updated = $this->updateItemAction->execute($item, $dto)->load($this->readableStoreStocks($request->user()));
 
         return response()->json([
             'success' => true,
@@ -222,7 +224,7 @@ final class ItemController extends Controller
         }
 
         $item = Item::findOrFail($id);
-        $toggled = $this->toggleItemActiveAction->execute($item);
+        $toggled = $this->toggleItemActiveAction->execute($item)->load($this->readableStoreStocks($user));
 
         return response()->json([
             'success' => true,
@@ -287,7 +289,9 @@ final class ItemController extends Controller
     }
 
     /**
-     * Low stock radar
+     * Low stock radar. By default an item is low when the shop's total is low. With `by_store=1`
+     * it is low when the balance of the requested branch is, and each row lists the other branches
+     * that hold it: only branches the user may read. `all_stores_visible` false = there may be more.
      */
     public function lowStock(Request $request): JsonResponse
     {
@@ -300,10 +304,22 @@ final class ItemController extends Controller
 
         $threshold = $this->tenantSettings->lowStockDefaultThreshold();
 
-        $items = $this->tenantSettings->whereLowStock(Item::query()->active())
+        $byStore = $request->boolean('by_store');
+
+        $query = Item::query()->active();
+        if ($byStore) {
+            $query->with($this->readableStoreStocks($user))
+                ->whereHas('storeStocks', function (Builder $stock) use ($storeId): void {
+                    $this->tenantSettings->whereLowStock($stock->where('store_id', $storeId), 'store_stocks.quantity', 'items.min_stock_level');
+                });
+        } else {
+            $this->tenantSettings->whereLowStock($query);
+        }
+
+        $items = $query
             ->orderBy('current_stock', 'asc')
             ->get()
-            ->map(function (Item $item) use ($storeId, $threshold, $user) {
+            ->map(function (Item $item) use ($storeId, $threshold, $user, $byStore) {
                 $stock = (string) $item->getStockInStore($storeId);
                 $min = (string) $item->min_stock_level;
                 // An item without its own minimum is measured against the tenant default threshold.
@@ -325,6 +341,7 @@ final class ItemController extends Controller
                     'min_stock_level' => $min,
                     'deficit' => $deficit,
                     'suggested_reorder_qty' => bccomp($deficit, '0.000', 3) > 0 ? $deficit : '10.000',
+                    ...($byStore ? ['other_stores' => $this->otherStores($item, $storeId)] : []),
                 ];
             });
 
@@ -332,7 +349,26 @@ final class ItemController extends Controller
             'success' => true,
             'count' => $items->count(),
             'low_items' => $items,
+            ...($byStore ? [
+                'store' => Store::query()->find($storeId, ['id', 'name']),
+                'all_stores_visible' => ActiveStore::readableStoreIds($user) === null,
+            ] : []),
         ], 200);
+    }
+
+    /**
+     * The other branches that hold the item, from the rows readableStoreStocks() let through.
+     *
+     * @return list<array{store_name: ?string, quantity: string}>
+     */
+    private function otherStores(Item $item, int $storeId): array
+    {
+        return array_values($item->storeStocks
+            ->filter(fn (StoreStock $stock): bool => (int) $stock->store_id !== $storeId
+                && $stock->store?->is_active === true
+                && bccomp((string) $stock->quantity, '0', 3) > 0)
+            ->map(fn (StoreStock $stock): array => ['store_name' => $stock->store->name, 'quantity' => (string) $stock->quantity])
+            ->all());
     }
 
     /**

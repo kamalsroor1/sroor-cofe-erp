@@ -308,6 +308,73 @@ final class ClientStoreAccessGuardTest extends TenantTestCase
         $this->postJson('/api/v1/auth/logout', [], $stale)->assertOk();
     }
 
+    public function test_low_stock_by_store_reads_the_branch_and_names_only_branches_the_user_may_read(): void
+    {
+        $tenant = $this->createTenant();
+        $mainId = (int) $this->tenantStore($tenant)->id;
+        $seed = $this->seedBranchB($tenant);
+        // 3.000 in the main branch, 8.500 in B: the shop's total is not low, the main branch is.
+        $this->inTenant($tenant, fn () => Item::query()->whereKey($seed['item'])->update(['min_stock_level' => '5.000']));
+
+        $this->getJson('/api/v1/items/low-stock', $this->tenantHeaders($tenant))->assertOk()->assertJsonPath('count', 0);
+
+        $this->getJson('/api/v1/items/low-stock?by_store=1', $this->tenantHeaders($tenant))->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('store.id', $mainId)
+            ->assertJsonPath('all_stores_visible', true)
+            ->assertJsonPath('low_items.0.current_stock', '3.000')
+            ->assertJsonPath('low_items.0.deficit', '2.000')
+            ->assertJsonPath('low_items.0.other_stores', [['store_name' => 'فرع ب', 'quantity' => '8.500']]);
+
+        $this->getJson('/api/v1/items/low-stock?by_store=1', $this->tenantHeaders($tenant, null, $seed['store_b']))->assertOk()->assertJsonPath('count', 0);
+
+        $storekeeper = $this->createTenantUser($tenant, 'storekeeper');
+        $own = $this->getJson('/api/v1/items/low-stock?by_store=1', $this->tenantHeaders($tenant, $storekeeper))->assertOk()
+            ->assertJsonPath('all_stores_visible', false)
+            ->assertJsonPath('low_items.0.other_stores', []);
+        $this->assertStringNotContainsString('8.500', (string) $own->getContent());
+        $this->getJson('/api/v1/items/low-stock?by_store=1', $this->tenantHeaders($tenant, $storekeeper, $seed['store_b']))->assertStatus(403);
+    }
+
+    public function test_a_limited_user_never_gets_another_branch_balance_not_even_through_the_total(): void
+    {
+        $tenant = $this->createTenant();
+        $seed = $this->seedBranchB($tenant);
+        $limited = $this->tenantHeaders($tenant, $this->createTenantUser($tenant, null, ['items.view', 'items.edit']));
+        $url = '/api/v1/items/'.$seed['item'];
+
+        $responses = [
+            $this->getJson('/api/v1/items', $limited),
+            $this->getJson($url, $limited),
+            $this->patchJson($url.'/toggle-active', [], $limited),
+            $this->putJson($url, ['name' => 'صنف الحماية', 'code' => 'GUARD-1', 'unit' => 'كجم', 'cost_price' => '10', 'selling_price' => '20'], $limited),
+        ];
+        foreach ($responses as $response) {
+            $body = (string) $response->assertOk()->getContent();
+            $this->assertStringContainsString('"total_stock":"3.000"', $body);
+            $this->assertStringNotContainsString('8.500', $body);
+            $this->assertStringNotContainsString('11.500', $body);
+        }
+
+        $this->getJson($url, $this->tenantHeaders($tenant))->assertOk()->assertJsonPath('data.total_stock', '11.500')->assertJsonCount(2, 'data.store_stocks');
+    }
+
+    public function test_adjusting_stock_of_a_branch_without_access_is_refused_and_changes_nothing(): void
+    {
+        $tenant = $this->createTenant();
+        $mainId = (int) $this->tenantStore($tenant)->id;
+        $seed = $this->seedBranchB($tenant);
+        $keeper = $this->createTenantUser($tenant, null, ['items.view', 'inventory.adjust']);
+        $adjust = fn (int $storeId) => $this->postJson('/api/v1/items/'.$seed['item'].'/adjust-stock', ['store_id' => $storeId, 'movement_type' => 'stock_adjustment_in', 'quantity' => '1'], $this->tenantHeaders($tenant, $keeper));
+
+        $adjust($seed['store_b'])->assertStatus(403)->assertJsonPath('error_code', 'store_access_denied');
+        $this->assertSame('8.500', $this->stockOf($tenant, $seed['store_b'], $seed['item']));
+
+        $adjust($mainId)->assertOk();
+        $this->assertSame('4.000', $this->stockOf($tenant, $mainId, $seed['item']));
+        $this->assertSame('8.500', $this->stockOf($tenant, $seed['store_b'], $seed['item']));
+    }
+
     /**
      * @return array<string, string>
      */

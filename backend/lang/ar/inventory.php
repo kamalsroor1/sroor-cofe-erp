@@ -200,6 +200,7 @@ return [
     'movement_opening_balance' => 'رصيد أول المدة (استيراد)',
     'adjust_reason_prompt' => 'سبب التسوية / ملاحظات',
     'adjust_reason_placeholder' => 'مثال: جرد دوري، تسوية عجز، هالك تشغيل وتالف...',
+    'adjust_store_required' => 'اختار الفرع اللي هتتعدّل كميته.',
     'confirm_stock_adjustment' => 'تأكيد التسوية المخزنية',
     'enter_valid_adjustment_qty' => 'يرجى إدخال كمية تسوية صحيحة أكبر من الصفر',
     'stock_adjusted_success' => 'تم تسجيل الحركة وتحديث رصيد المخزون بنجاح',

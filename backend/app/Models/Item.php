@@ -258,12 +258,13 @@ class Item extends Model
     /**
      * Get list of reasons preventing deletion of this item
      */
-    public function getDeletionBlockers(): array
+    public function getDeletionBlockers(bool $withTotal = true): array
     {
         $blockers = [];
 
         if (bccomp((string) $this->current_stock, '0.000', 3) > 0) {
-            $blockers[] = 'يوجد رصيد بضاعة متبقي بالمخزن ('.number_format((float) $this->current_stock, 3)." {$this->unit})";
+            // The total counts every branch: no figure for a user who may not read them all.
+            $blockers[] = 'يوجد رصيد بضاعة متبقي بالمخزن'.($withTotal ? ' ('.number_format((float) $this->current_stock, 3)." {$this->unit})" : '');
         }
 
         // PERF-02: the values preloaded by scopeWithDeletionBlockers() when present, else one query each.

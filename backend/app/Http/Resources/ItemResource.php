@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\Item;
+use App\Models\StoreStock;
+use App\Models\User;
 use App\Services\Settings\TenantSettings;
 use App\Support\ActiveStore;
 use App\Support\ClientStoreGuard;
@@ -24,7 +26,7 @@ class ItemResource extends JsonResource
     public function toArray(Request $request): array
     {
         // PERF-02: the request-wide values are resolved once per request, not once per row.
-        ['store_id' => $storeId, 'show_cost' => $showCost, 'low_stock_threshold' => $lowStockThreshold] = $this->context($request);
+        ['store_id' => $storeId, 'show_cost' => $showCost, 'low_stock_threshold' => $lowStockThreshold, 'all_stores' => $allStores] = $this->context($request);
 
         $storeStock = $storeId ? Decimal::normalize((string) $this->getStockInStore($storeId)) : Decimal::normalize((string) $this->current_stock);
         $effectivePrice = $storeId ? Decimal::normalize((string) $this->getEffectivePriceForStore($storeId)) : Decimal::normalize((string) $this->selling_price);
@@ -34,7 +36,7 @@ class ItemResource extends JsonResource
         // send it back); has_min_price still tells them a floor exists.
         $minSellingPrice = $showCost ? Decimal::normalize((string) ($this->min_selling_price ?? 0)) : null;
 
-        $deletionBlockers = $this->resource->getDeletionBlockers();
+        $deletionBlockers = $this->resource->getDeletionBlockers($allStores);
 
         return [
             'id' => $this->id,
@@ -52,7 +54,7 @@ class ItemResource extends JsonResource
             'wholesale_price' => $this->wholesale_price !== null ? Decimal::normalize((string) $this->wholesale_price) : null,
             'selling_price' => $effectivePrice,
             'current_stock' => $storeStock,
-            'total_stock' => Decimal::normalize((string) $this->current_stock),
+            'total_stock' => $this->visibleTotal($allStores, $storeStock),
             'min_stock_level' => Decimal::normalize((string) $this->min_stock_level),
             'is_active' => (bool) $this->is_active,
             'is_weighted' => $this->resource->isSoldByWeight(),
@@ -71,10 +73,27 @@ class ItemResource extends JsonResource
     }
 
     /**
+     * The shop's total, or for a user limited to some branches the total of those: the shop's total
+     * minus their own balance would be the balance of a branch they may not read (SEC-1 M3).
+     */
+    private function visibleTotal(bool $allStores, string $storeStock): string
+    {
+        if ($allStores) {
+            return Decimal::normalize((string) $this->current_stock);
+        }
+
+        if (! $this->relationLoaded('storeStocks')) {
+            return $storeStock;
+        }
+
+        return Decimal::normalize($this->storeStocks->reduce(fn (string $sum, StoreStock $stock): string => bcadd($sum, (string) $stock->quantity, 3), '0.000'));
+    }
+
+    /**
      * Store, cost visibility and the tenant low-stock threshold: identical for every row of a
      * request, so resolved once and kept on the request (a list resolves this resource per row).
      *
-     * @return array{store_id: ?int, show_cost: bool, low_stock_threshold: string}
+     * @return array{store_id: ?int, show_cost: bool, low_stock_threshold: string, all_stores: bool}
      */
     private function context(Request $request): array
     {
@@ -83,6 +102,7 @@ class ItemResource extends JsonResource
             $context = [
                 'store_id' => $this->resolveStoreId($request),
                 'show_cost' => CostVisibility::allows($request->user()),
+                'all_stores' => $request->user() instanceof User && ActiveStore::canViewAll($request->user()),
                 'low_stock_threshold' => app(TenantSettings::class)->lowStockDefaultThreshold(),
             ];
             $request->attributes->set(self::CONTEXT_ATTRIBUTE, $context);

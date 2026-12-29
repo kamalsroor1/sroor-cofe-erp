@@ -200,6 +200,7 @@ return [
     'movement_opening_balance' => 'Opening balance (import)',
     'adjust_reason_prompt' => 'Adjustment Reason / Notes',
     'adjust_reason_placeholder' => 'e.g. Periodic inventory count, variance adjustment, operational damage...',
+    'adjust_store_required' => 'Choose the branch whose stock will change.',
     'confirm_stock_adjustment' => 'Confirm Stock Adjustment',
     'enter_valid_adjustment_qty' => 'Please enter a valid adjustment quantity greater than zero',
     'stock_adjusted_success' => 'Movement recorded and stock balance updated successfully',

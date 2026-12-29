@@ -7,13 +7,26 @@
     @close="$emit('close')"
   >
     <form @submit.prevent="$emit('submit')" class="space-y-4 font-tajawal">
+      <!-- The branch whose stock changes: only branches the user works in -->
+      <BaseSelect
+        v-if="stores.length > 1"
+        :model-value="adjustForm.store_id"
+        @update:model-value="updateAdjustForm('store_id', $event)"
+        :label="$t('inventory.store')"
+        :required="true"
+        :options="storeOptions"
+        :searchable="false"
+      />
+
       <!-- Current Stock Live Info Tile -->
       <div
         class="p-3.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center justify-between"
       >
-        <span class="text-xs font-bold text-slate-500 dark:text-slate-400">{{ $t('inventory.current_stock') }}:</span>
+        <span class="text-xs font-bold text-slate-500 dark:text-slate-400">
+          {{ $t('inventory.current_stock') }}<template v-if="storeName"> ({{ storeName }})</template>:
+        </span>
         <span class="text-base font-black text-theme-primary font-mono">
-          {{ formatQty(targetItem?.current_stock || 0) }} {{ targetItem?.unit || '' }}
+          {{ formatQty(stockInStore(targetItem, adjustForm.store_id)) }} {{ targetItem?.unit || '' }}
         </span>
       </div>
 
@@ -71,6 +84,7 @@ import BaseNumberInput from '../Form/BaseNumberInput.vue';
 import BaseInput from '../Form/BaseInput.vue';
 import BaseButton from '../Common/BaseButton.vue';
 import { useFormatters } from '../../Composables/useFormatters';
+import { stockInStore } from '../../helpers/stockAdjust';
 import { trans } from '../../helpers/trans';
 
 const { formatQty } = useFormatters();
@@ -79,6 +93,7 @@ const props = defineProps({
   show: { type: Boolean, default: false },
   targetItem: { type: Object, default: null },
   adjustForm: { type: Object, required: true },
+  stores: { type: Array, default: () => [] },
   isSubmitting: { type: Boolean, default: false },
 });
 
@@ -86,6 +101,11 @@ const emit = defineEmits(['close', 'submit', 'update:adjustForm']);
 
 // Never mutate the prop: emit a patched shallow copy and let the parent apply it.
 const updateAdjustForm = (key, value) => emit('update:adjustForm', { ...props.adjustForm, [key]: value });
+
+const storeOptions = computed(() => props.stores.map((store) => ({ value: store.id, label: store.name })));
+const storeName = computed(
+  () => props.stores.find((store) => String(store.id) === String(props.adjustForm.store_id))?.name || ''
+);
 
 const movementTypeOptions = computed(() => [
   { value: 'stock_adjustment_in', label: trans('inventory.movement_adj_in') },

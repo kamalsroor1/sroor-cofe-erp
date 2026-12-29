@@ -14,7 +14,7 @@ Count your goods, correct a balance and move stock between branches.
 - In **Items & Prices** press **Stock Adjustment** next to the item.
 - Choose the **Movement Type** (in, out, waste or inflow), and enter the quantity and the reason.
 - Press **Confirm Stock Adjustment**. The stock changes at once.
-- With more than one branch use a stocktake instead: the adjustment window does not let you choose the branch.
+- With more than one branch, choose the **Store / Branch** first. The open branch is already selected, and only your own branches are listed.
 
 ## 3. Transfer stock between branches
 @screen stock_transfers.create | Stock Transfers
